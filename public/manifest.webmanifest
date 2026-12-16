@@ -1,0 +1,9 @@
+{
+  "name": "Insixti Sales CRM",
+  "short_name": "Insixti CRM",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#047857",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

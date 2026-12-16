@@ -129,4 +129,24 @@ delete from companies where name = 'Rep Brand';
 select pg_temp.assert((select count(*) from companies where name = 'Rep Brand') = 0, 'admin can delete');
 reset role;
 
+-- ---- create_company_with_deal is atomic
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
+select create_company_with_deal(jsonb_build_object(
+  'company', jsonb_build_object('name', 'Nobero', 'website', 'nobero.com', 'follower_count', 250000,
+                                'city_id', (select id from options where kind = 'city' and label = 'Hyderabad'),
+                                'served_city_ids', jsonb_build_array((select id from options where kind = 'city' and label = 'Mumbai'))),
+  'contact', jsonb_build_object('full_name', 'Sreedhar Pogaku', 'designation', 'Head of Logistics', 'phones', jsonb_build_array('+919963902680', '+917500458838')),
+  'deal', jsonb_build_object('owner_id', (select id from team_members where email = 'rep@insixti.com'), 'next_step', 'Email details', 'next_follow_up', current_date)));
+select pg_temp.assert((select stage = 'to_contact' and primary_contact_id is not null from deals d join companies c on c.id = d.company_id where c.name = 'Nobero'), 'rpc deal to_contact with contact');
+select pg_temp.assert((select count(*) = 2 from contact_phones p join contacts ct on ct.id = p.contact_id where ct.full_name = 'Sreedhar Pogaku'), 'rpc phones');
+select pg_temp.assert((select created_by is not null from companies where name = 'Nobero'), 'created_by set');
+-- a duplicate phone rolls back the whole thing
+select pg_temp.expect_error($$select create_company_with_deal(jsonb_build_object(
+  'company', jsonb_build_object('name', 'Brand New'),
+  'contact', jsonb_build_object('full_name', 'X', 'phones', jsonb_build_array('+919963902680')),
+  'deal', jsonb_build_object('owner_id', (select id from team_members where email = 'rep@insixti.com'), 'next_step', 'x', 'next_follow_up', current_date)))$$, 'contact_phones_number_key');
+select pg_temp.assert(not exists (select 1 from companies where name = 'Brand New'), 'rolled back');
+reset role;
+
 select 'ALL SCHEMA TESTS PASSED' as result;
