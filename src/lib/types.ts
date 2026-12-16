@@ -180,6 +180,20 @@ export interface BrandSpecChangelog {
   new_value: string | null;
 }
 
+export interface JiraLink {
+  id: string;
+  company_id: string;
+  jira_key: string;
+  jira_summary: string | null;
+  jira_status: string | null;
+  jira_assignee: string | null;
+  jira_priority: string | null;
+  jira_type: string | null;
+  added_by: string | null;
+  added_at: string;
+  synced_at: string | null;
+}
+
 export interface DuplicateMatch {
   match_field: "name" | "website" | "instagram" | "phone";
   match_type: "exact" | "similar";

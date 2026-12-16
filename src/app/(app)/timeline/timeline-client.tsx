@@ -3,12 +3,12 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { cx } from "@/components/ui";
-import type { Activity, BrandSpec, BrandSpecChangelog, Deal } from "@/lib/types";
+import type { Activity, BrandSpec, BrandSpecChangelog, Deal, JiraLink } from "@/lib/types";
 import { ACTIVITY_TYPES, OUTCOMES, STAGE_LABEL, label } from "@/lib/labels";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
-type EventGroup = "sales" | "deal" | "onboarding";
+type EventGroup = "sales" | "deal" | "onboarding" | "jira";
 
 interface TEvent {
   id: string;
@@ -71,11 +71,26 @@ function groupByMonth(events: TEvent[]) {
   return groups;
 }
 
+const JIRA_BASE = "https://insixti.atlassian.net";
+
+function jiraStatusColor(status: string | null): { dot: string; badge: string } {
+  if (!status) return { dot: "bg-slate-400", badge: "bg-slate-50 text-slate-500 ring-1 ring-slate-100" };
+  const s = status.toLowerCase();
+  if (s.includes("progress") || s.includes("active") || s.includes("review"))
+    return { dot: "bg-blue-500", badge: "bg-blue-50 text-blue-700 ring-1 ring-blue-100" };
+  if (s.includes("done") || s.includes("closed") || s.includes("resolved") || s.includes("live"))
+    return { dot: "bg-emerald-500", badge: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100" };
+  if (s.includes("block") || s.includes("urgent"))
+    return { dot: "bg-red-500", badge: "bg-red-50 text-red-700 ring-1 ring-red-100" };
+  return { dot: "bg-slate-400", badge: "bg-slate-50 text-slate-500 ring-1 ring-slate-100" };
+}
+
 function mergeEvents(
   activities: Activity[],
   deals: Deal[],
   spec: BrandSpec | null,
   changelog: BrandSpecChangelog[],
+  jiraLinks: JiraLink[],
   memberNames: Record<string, string>,
 ): TEvent[] {
   const events: TEvent[] = [];
@@ -156,6 +171,20 @@ function mergeEvents(
         actor: c.changed_by ? memberNames[c.changed_by] : undefined,
       });
     }
+  }
+
+  for (const j of jiraLinks) {
+    const colors = jiraStatusColor(j.jira_status);
+    events.push({
+      id: `jira-${j.id}`,
+      ts: j.added_at,
+      group: "jira",
+      dotClass: colors.dot,
+      badgeClass: colors.badge,
+      title: j.jira_key,
+      detail: j.jira_summary ?? undefined,
+      actor: j.jira_assignee ?? undefined,
+    });
   }
 
   return events.sort((a, b) => a.ts.localeCompare(b.ts));
@@ -339,6 +368,89 @@ function GanttView({ phases }: { phases: Phase[] }) {
   );
 }
 
+// ─── Work Items panel ─────────────────────────────────────────────────────────
+
+function WorkItemsPanel({
+  allJiraLinks,
+  companyNameMap,
+}: {
+  allJiraLinks: JiraLink[];
+  companyNameMap: Record<string, string>;
+}) {
+  const open = allJiraLinks.filter((j) => {
+    const s = (j.jira_status ?? "").toLowerCase();
+    return !s.includes("done") && !s.includes("closed") && !s.includes("resolved") && !s.includes("live");
+  });
+
+  // Group by company
+  const byCompany: Record<string, JiraLink[]> = {};
+  for (const j of open) {
+    if (!byCompany[j.company_id]) byCompany[j.company_id] = [];
+    byCompany[j.company_id].push(j);
+  }
+
+  if (!open.length) {
+    return (
+      <div className="rounded-xl border border-dashed border-slate-200 bg-white p-8 text-center">
+        <p className="text-sm text-slate-400">No open Jira work items linked to any brand.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {Object.entries(byCompany).map(([companyId, links]) => (
+        <div key={companyId} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <p className="mb-3 text-sm font-semibold text-slate-700">
+            {companyNameMap[companyId] ?? "Unknown brand"}
+          </p>
+          <ul className="space-y-2">
+            {links.map((j) => {
+              const colors = jiraStatusColor(j.jira_status);
+              return (
+                <li key={j.id} className="flex items-start gap-3">
+                  <span className={cx("mt-1.5 h-2 w-2 shrink-0 rounded-full", colors.dot)} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <a
+                        href={`${JIRA_BASE}/browse/${j.jira_key}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-mono text-sm font-semibold text-blue-700 hover:underline"
+                      >
+                        {j.jira_key}
+                        <svg className="ml-1 inline h-3 w-3 opacity-50" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5">
+                          <path d="M5 2H2a1 1 0 00-1 1v7a1 1 0 001 1h7a1 1 0 001-1V7M7 1h4m0 0v4m0-4L5 7" strokeLinecap="round" strokeLinejoin="round"/>
+                        </svg>
+                      </a>
+                      {j.jira_status && (
+                        <span className={cx("rounded-full px-2 py-0.5 text-xs font-medium", colors.badge)}>
+                          {j.jira_status}
+                        </span>
+                      )}
+                      {j.jira_type && (
+                        <span className="rounded px-1.5 py-0.5 text-xs text-slate-400 ring-1 ring-slate-200">
+                          {j.jira_type}
+                        </span>
+                      )}
+                    </div>
+                    {j.jira_summary && (
+                      <p className="mt-0.5 text-sm text-slate-600">{j.jira_summary}</p>
+                    )}
+                    {j.jira_assignee && (
+                      <p className="mt-0.5 text-xs text-slate-400">→ {j.jira_assignee}</p>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // ─── Main component ───────────────────────────────────────────────────────────
 
 interface Props {
@@ -348,6 +460,9 @@ interface Props {
   changelog: BrandSpecChangelog[];
   activities: Activity[];
   deals: Deal[];
+  jiraLinks: JiraLink[];
+  allJiraLinks: JiraLink[];
+  companyNameMap: Record<string, string>;
   memberNames: Record<string, string>;
 }
 
@@ -355,6 +470,7 @@ const GROUP_META: { key: EventGroup; label: string; dot: string }[] = [
   { key: "sales", label: "Sales activity", dot: "bg-blue-500" },
   { key: "deal", label: "Deal events", dot: "bg-violet-500" },
   { key: "onboarding", label: "Onboarding", dot: "bg-amber-500" },
+  { key: "jira", label: "Jira issues", dot: "bg-indigo-500" },
 ];
 
 export function TimelineClient({
@@ -364,16 +480,19 @@ export function TimelineClient({
   changelog,
   activities,
   deals,
+  jiraLinks,
+  allJiraLinks,
+  companyNameMap,
   memberNames,
 }: Props) {
   const router = useRouter();
-  const [view, setView] = useState<"timeline" | "gantt">("timeline");
-  const [filter, setFilter] = useState<Set<EventGroup>>(new Set(["sales", "deal", "onboarding"]));
+  const [view, setView] = useState<"timeline" | "gantt" | "workitems">("timeline");
+  const [filter, setFilter] = useState<Set<EventGroup>>(new Set(["sales", "deal", "onboarding", "jira"]));
   const [asc, setAsc] = useState(false);
 
   const allEvents = useMemo(
-    () => mergeEvents(activities, deals, spec, changelog, memberNames),
-    [activities, deals, spec, changelog, memberNames],
+    () => mergeEvents(activities, deals, spec, changelog, jiraLinks, memberNames),
+    [activities, deals, spec, changelog, jiraLinks, memberNames],
   );
 
   const shownEvents = useMemo(() => {
@@ -396,12 +515,41 @@ export function TimelineClient({
       return next;
     });
 
-  const totalEvents = activities.length + deals.length + changelog.length + (spec ? 1 : 0);
+  const totalEvents = activities.length + deals.length + changelog.length + jiraLinks.length + (spec ? 1 : 0);
+  const openJiraCount = allJiraLinks.filter((j) => {
+    const s = (j.jira_status ?? "").toLowerCase();
+    return !s.includes("done") && !s.includes("closed") && !s.includes("resolved") && !s.includes("live");
+  }).length;
 
   return (
     <div className="space-y-5">
-      {/* Brand picker */}
+      {/* Top bar: brand picker + Work Items toggle */}
       <div className="flex flex-wrap items-center gap-3">
+        {/* Work Items button — global across all brands */}
+        <button
+          onClick={() => setView(view === "workitems" ? "timeline" : "workitems")}
+          className={cx(
+            "flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium shadow-sm transition-colors",
+            view === "workitems"
+              ? "border-indigo-300 bg-indigo-600 text-white"
+              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
+          )}
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
+          </svg>
+          Work Items
+          {openJiraCount > 0 && (
+            <span className={cx(
+              "ml-0.5 rounded-full px-1.5 py-0.5 text-xs font-bold",
+              view === "workitems" ? "bg-white/20 text-white" : "bg-indigo-100 text-indigo-700",
+            )}>
+              {openJiraCount}
+            </span>
+          )}
+        </button>
+
+        <span className="text-slate-300">|</span>
         <label className="text-sm font-medium text-slate-600">Brand</label>
         <select
           className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
@@ -420,7 +568,17 @@ export function TimelineClient({
         </select>
       </div>
 
-      {!selectedId ? (
+      {/* Work Items panel — shown regardless of selected brand */}
+      {view === "workitems" && (
+        <div>
+          <p className="mb-3 text-sm font-medium text-slate-500">
+            Open Jira work items across all brands ({openJiraCount})
+          </p>
+          <WorkItemsPanel allJiraLinks={allJiraLinks} companyNameMap={companyNameMap} />
+        </div>
+      )}
+
+      {view !== "workitems" && !selectedId ? (
         <div className="rounded-xl border border-dashed border-slate-200 bg-white p-20 text-center">
           <svg
             className="mx-auto mb-3 h-10 w-10 text-slate-300"
@@ -433,14 +591,14 @@ export function TimelineClient({
           </svg>
           <p className="text-sm font-medium text-slate-400">Select a brand to view its timeline</p>
         </div>
-      ) : (
+      ) : view !== "workitems" && (
         <>
           {/* Stats strip */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {[
               { label: "Total events", value: totalEvents, color: "text-slate-800" },
               { label: "Sales activities", value: activities.length, color: "text-blue-700" },
-              { label: "Deals", value: deals.length, color: "text-violet-700" },
+              { label: "Jira issues", value: jiraLinks.length, color: "text-indigo-700" },
               {
                 label: "Checklist items done",
                 value:
@@ -535,14 +693,31 @@ export function TimelineClient({
                               )}
                             />
                             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                              <span
-                                className={cx(
-                                  "inline-block rounded-md px-2 py-0.5 text-xs font-semibold",
-                                  e.badgeClass,
-                                )}
-                              >
-                                {e.title}
-                              </span>
+                              {e.group === "jira" ? (
+                                <a
+                                  href={`${JIRA_BASE}/browse/${e.title}`}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className={cx(
+                                    "inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-mono text-xs font-semibold hover:opacity-80",
+                                    e.badgeClass,
+                                  )}
+                                >
+                                  {e.title}
+                                  <svg className="h-2.5 w-2.5 opacity-60" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5">
+                                    <path d="M5 2H2a1 1 0 00-1 1v7a1 1 0 001 1h7a1 1 0 001-1V7M7 1h4m0 0v4m0-4L5 7" strokeLinecap="round" strokeLinejoin="round"/>
+                                  </svg>
+                                </a>
+                              ) : (
+                                <span
+                                  className={cx(
+                                    "inline-block rounded-md px-2 py-0.5 text-xs font-semibold",
+                                    e.badgeClass,
+                                  )}
+                                >
+                                  {e.title}
+                                </span>
+                              )}
                               <time className="text-xs text-slate-400">{fmtDateTime(e.ts)}</time>
                               {e.actor && (
                                 <span className="text-xs text-slate-400">· {e.actor}</span>

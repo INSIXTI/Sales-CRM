@@ -20,7 +20,7 @@ import {
   todayIST,
 } from "@/lib/labels";
 import { createClient } from "@/lib/supabase/server";
-import type { Activity, BrandSpec, BrandSpecChangelog, Company, Contact, Deal } from "@/lib/types";
+import type { Activity, BrandSpec, BrandSpecChangelog, Company, Contact, Deal, JiraLink } from "@/lib/types";
 import { ActivityForm } from "./activity-form";
 import { CompanyEdit } from "./company-edit";
 import { AddContactForm, ContactCard } from "./contacts";
@@ -54,16 +54,19 @@ export default async function CompanyPage({
   // Onboarding spec (auto-created on first visit to the tab)
   let spec: BrandSpec | null = null;
   let changelog: BrandSpecChangelog[] = [];
+  let jiraLinks: JiraLink[] = [];
   if (isOnboarding) {
     const allDealsForSpec = (deals ?? []) as Deal[];
     const wonDeal = allDealsForSpec.find((d) => d.stage === "won") ?? allDealsForSpec[0] ?? null;
     const specId = await ensureSpec(id, wonDeal?.id ?? null);
-    const [{ data: specData }, { data: changelogData }] = await Promise.all([
+    const [{ data: specData }, { data: changelogData }, { data: jiraData }] = await Promise.all([
       supabase.from("brand_specs").select("*").eq("id", specId).single<BrandSpec>(),
       supabase.from("brand_spec_changelog").select("*").eq("spec_id", specId).order("changed_at", { ascending: false }).limit(200),
+      supabase.from("brand_jira_links").select("*").eq("company_id", id).order("added_at", { ascending: false }),
     ]);
     spec = specData;
     changelog = (changelogData ?? []) as BrandSpecChangelog[];
+    jiraLinks = (jiraData ?? []) as JiraLink[];
   }
 
   const allDeals = (deals ?? []) as Deal[];
@@ -133,6 +136,7 @@ export default async function CompanyPage({
           changelog={changelog}
           team={lookups.activeTeam}
           memberNames={Object.fromEntries(lookups.activeTeam.map((m) => [m.id, m.full_name]))}
+          jiraLinks={jiraLinks}
         />
       )}
 

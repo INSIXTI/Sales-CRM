@@ -1,12 +1,13 @@
 "use client";
 
-import { useActionState, useOptimistic } from "react";
+import { useActionState, useOptimistic, useTransition } from "react";
 import { Badge, Button, Card, Field, Input, Select, Textarea, cx } from "@/components/ui";
-import type { BrandSpec, BrandSpecChangelog, TeamMember } from "@/lib/types";
+import type { BrandSpec, BrandSpecChangelog, JiraLink, TeamMember } from "@/lib/types";
 import {
   savePartA, savePartB, savePartC, savePartD, savePartE,
   saveMeta, toggleChecklistItem,
 } from "./onboarding-actions";
+import { addJiraLink, removeJiraLink, refreshJiraLinks } from "./jira-actions";
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 
@@ -481,6 +482,138 @@ function Def({ term, children, className }: { term: string; children: React.Reac
   );
 }
 
+// ─── Jira ────────────────────────────────────────────────────────────────────
+
+const JIRA_BASE = "https://insixti.atlassian.net";
+
+function jiraStatusColor(status: string | null) {
+  if (!status) return "bg-slate-100 text-slate-500";
+  const s = status.toLowerCase();
+  if (s.includes("progress") || s.includes("active") || s.includes("review")) return "bg-blue-50 text-blue-700";
+  if (s.includes("done") || s.includes("closed") || s.includes("resolved") || s.includes("live")) return "bg-emerald-50 text-emerald-700";
+  if (s.includes("block") || s.includes("urgent")) return "bg-red-50 text-red-700";
+  return "bg-slate-100 text-slate-500";
+}
+
+function priorityDot(priority: string | null) {
+  if (!priority) return "bg-slate-300";
+  const p = priority.toLowerCase();
+  if (p === "highest" || p === "critical") return "bg-red-500";
+  if (p === "high") return "bg-orange-400";
+  if (p === "medium") return "bg-amber-400";
+  return "bg-slate-300";
+}
+
+function JiraCard({
+  companyId,
+  links,
+}: {
+  companyId: string;
+  links: JiraLink[];
+}) {
+  const [state, addAction, adding] = useActionState(addJiraLink, null);
+  const [isPending, startTransition] = useTransition();
+
+  const handleRemove = (id: string) => {
+    startTransition(() => removeJiraLink(id, companyId));
+  };
+
+  const handleRefresh = () => {
+    startTransition(() => refreshJiraLinks(companyId));
+  };
+
+  return (
+    <Card title="Linked Jira Issues">
+      {links.length === 0 ? (
+        <p className="mb-3 text-sm text-slate-400">No Jira issues linked yet.</p>
+      ) : (
+        <ul className="mb-4 space-y-2">
+          {links.map((l) => (
+            <li
+              key={l.id}
+              className="flex items-start gap-3 rounded-lg border border-slate-100 bg-slate-50 p-3"
+            >
+              {/* Priority dot */}
+              <span
+                className={cx("mt-1.5 h-2 w-2 shrink-0 rounded-full", priorityDot(l.jira_priority))}
+                title={l.jira_priority ?? ""}
+              />
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <a
+                    href={`${JIRA_BASE}/browse/${l.jira_key}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-mono text-sm font-semibold text-blue-700 hover:underline"
+                  >
+                    {l.jira_key}
+                    <svg className="ml-1 inline h-3 w-3 opacity-60" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5">
+                      <path d="M5 2H2a1 1 0 00-1 1v7a1 1 0 001 1h7a1 1 0 001-1V7M7 1h4m0 0v4m0-4L5 7" strokeLinecap="round" strokeLinejoin="round"/>
+                    </svg>
+                  </a>
+                  {l.jira_status && (
+                    <span className={cx("rounded-full px-2 py-0.5 text-xs font-medium", jiraStatusColor(l.jira_status))}>
+                      {l.jira_status}
+                    </span>
+                  )}
+                  {l.jira_type && (
+                    <span className="rounded px-1.5 py-0.5 text-xs text-slate-400 ring-1 ring-slate-200">
+                      {l.jira_type}
+                    </span>
+                  )}
+                </div>
+                {l.jira_summary && (
+                  <p className="mt-0.5 text-sm text-slate-600">{l.jira_summary}</p>
+                )}
+                {l.jira_assignee && (
+                  <p className="mt-0.5 text-xs text-slate-400">Assigned: {l.jira_assignee}</p>
+                )}
+              </div>
+              <button
+                onClick={() => handleRemove(l.id)}
+                disabled={isPending}
+                className="shrink-0 text-slate-300 hover:text-red-500"
+                title="Unlink"
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M18 6L6 18M6 6l12 12" strokeLinecap="round"/>
+                </svg>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {/* Add issue */}
+      <form action={addAction} className="flex items-end gap-2">
+        <input type="hidden" name="company_id" value={companyId} />
+        <div className="flex-1">
+          <label className="mb-1 block text-xs font-medium text-slate-600">Add Jira key</label>
+          <Input
+            name="jira_key"
+            placeholder="KAN-57"
+            className="font-mono uppercase"
+          />
+        </div>
+        <Button type="submit" disabled={adding}>Link</Button>
+      </form>
+      {state && "error" in (state as object) && (
+        <p className="mt-1.5 text-xs text-red-600">{(state as { error: string }).error}</p>
+      )}
+
+      {links.length > 0 && (
+        <button
+          onClick={handleRefresh}
+          disabled={isPending}
+          className="mt-3 text-xs text-slate-400 hover:text-slate-700"
+        >
+          {isPending ? "Refreshing…" : "↻ Refresh status from Jira"}
+        </button>
+      )}
+    </Card>
+  );
+}
+
 // ─── Download report ──────────────────────────────────────────────────────────
 
 const STATUS_LABEL_MAP: Record<string, string> = {
@@ -657,12 +790,14 @@ export function OnboardingTab({
   changelog,
   team,
   memberNames,
+  jiraLinks,
 }: {
   companyName: string;
   spec: BrandSpec;
   changelog: BrandSpecChangelog[];
   team: TeamMember[];
   memberNames: Record<string, string>;
+  jiraLinks: JiraLink[];
 }) {
   return (
     <div className="space-y-4">
@@ -675,6 +810,7 @@ export function OnboardingTab({
         />
       </div>
       <MetaCard spec={spec} />
+      <JiraCard companyId={spec.company_id} links={jiraLinks} />
       <PartACard spec={spec} team={team} />
       <PartBCard spec={spec} />
       <PartCCard spec={spec} />
