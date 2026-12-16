@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { requireMember } from "@/lib/auth";
 import { Nav } from "./nav";
+import { signOutAction } from "@/app/auth/signout/actions";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const member = await requireMember();
@@ -15,7 +16,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         <div className="mt-auto border-t border-slate-100 px-3 pt-4 text-sm">
           <div className="font-medium text-slate-800">{member.full_name}</div>
           <div className="text-xs text-slate-500">{member.role === "admin" ? "Admin" : "Rep"}</div>
-          <form action="/auth/signout" method="post">
+          <form action={signOutAction}>
             <button className="mt-2 text-xs text-slate-500 underline hover:text-slate-800">Sign out</button>
           </form>
         </div>
@@ -24,7 +25,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         <div className="font-semibold text-slate-900">
           <span className="text-emerald-700">Insixti</span> CRM
         </div>
-        <form action="/auth/signout" method="post">
+        <form action={signOutAction}>
           <button className="text-xs text-slate-500">Sign out</button>
         </form>
       </header>
