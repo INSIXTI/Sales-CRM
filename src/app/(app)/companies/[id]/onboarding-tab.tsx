@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useOptimistic, useTransition } from "react";
+import { useActionState, useOptimistic, useRef, useTransition } from "react";
 import { Badge, Button, Card, Field, Input, Select, Textarea, cx } from "@/components/ui";
 import type { BrandSpec, BrandSpecChangelog, JiraLink, TeamMember } from "@/lib/types";
 import {
@@ -504,6 +504,28 @@ function priorityDot(priority: string | null) {
   return "bg-slate-300";
 }
 
+// Fields needed for burndown — missing ones get a warning indicator
+const BURNDOWN_FIELDS: { key: keyof JiraLink; label: string }[] = [
+  { key: "jira_sprint", label: "Sprint" },
+  { key: "jira_story_points", label: "Story points" },
+  { key: "jira_assignee", label: "Assignee" },
+];
+
+function BurndownWarning({ link }: { link: JiraLink }) {
+  const missing = BURNDOWN_FIELDS.filter((f) => !link[f.key]);
+  if (!missing.length) return null;
+  return (
+    <div className="mt-1.5 flex items-center gap-1.5 rounded-md bg-amber-50 px-2 py-1">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0 text-amber-500">
+        <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+      </svg>
+      <span className="text-xs text-amber-700">
+        Missing for burndown: {missing.map((f) => f.label).join(", ")}
+      </span>
+    </div>
+  );
+}
+
 function JiraCard({
   companyId,
   links,
@@ -511,7 +533,12 @@ function JiraCard({
   companyId: string;
   links: JiraLink[];
 }) {
-  const [state, addAction, adding] = useActionState(addJiraLink, null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [state, addAction, adding] = useActionState(async (_: unknown, fd: FormData) => {
+    const res = await addJiraLink(_, fd);
+    if (res && "ok" in res) formRef.current?.reset();
+    return res;
+  }, null);
   const [isPending, startTransition] = useTransition();
 
   const handleRemove = (id: string) => {
@@ -525,77 +552,121 @@ function JiraCard({
   return (
     <Card title="Linked Jira Issues">
       {links.length === 0 ? (
-        <p className="mb-3 text-sm text-slate-400">No Jira issues linked yet.</p>
+        <p className="mb-3 text-sm text-slate-400">No Jira issues linked yet. Add a key below to link this brand to its work items.</p>
       ) : (
-        <ul className="mb-4 space-y-2">
+        <ul className="mb-4 space-y-3">
           {links.map((l) => (
             <li
               key={l.id}
-              className="flex items-start gap-3 rounded-lg border border-slate-100 bg-slate-50 p-3"
+              className="rounded-xl border border-slate-100 bg-slate-50 p-3"
             >
-              {/* Priority dot */}
-              <span
-                className={cx("mt-1.5 h-2 w-2 shrink-0 rounded-full", priorityDot(l.jira_priority))}
-                title={l.jira_priority ?? ""}
-              />
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <a
-                    href={`${JIRA_BASE}/browse/${l.jira_key}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="font-mono text-sm font-semibold text-blue-700 hover:underline"
-                  >
-                    {l.jira_key}
-                    <svg className="ml-1 inline h-3 w-3 opacity-60" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5">
-                      <path d="M5 2H2a1 1 0 00-1 1v7a1 1 0 001 1h7a1 1 0 001-1V7M7 1h4m0 0v4m0-4L5 7" strokeLinecap="round" strokeLinejoin="round"/>
-                    </svg>
-                  </a>
-                  {l.jira_status && (
-                    <span className={cx("rounded-full px-2 py-0.5 text-xs font-medium", jiraStatusColor(l.jira_status))}>
-                      {l.jira_status}
-                    </span>
+              <div className="flex items-start gap-3">
+                {/* Priority dot */}
+                <span
+                  className={cx("mt-1.5 h-2 w-2 shrink-0 rounded-full", priorityDot(l.jira_priority))}
+                  title={l.jira_priority ?? "No priority"}
+                />
+                <div className="min-w-0 flex-1">
+                  {/* Row 1: key + status + type */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <a
+                      href={`${JIRA_BASE}/browse/${l.jira_key}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-mono text-sm font-semibold text-blue-700 hover:underline"
+                    >
+                      {l.jira_key}
+                      <svg className="ml-1 inline h-3 w-3 opacity-60" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5">
+                        <path d="M5 2H2a1 1 0 00-1 1v7a1 1 0 001 1h7a1 1 0 001-1V7M7 1h4m0 0v4m0-4L5 7" strokeLinecap="round" strokeLinejoin="round"/>
+                      </svg>
+                    </a>
+                    {l.jira_status && (
+                      <span className={cx("rounded-full px-2 py-0.5 text-xs font-medium", jiraStatusColor(l.jira_status))}>
+                        {l.jira_status}
+                      </span>
+                    )}
+                    {l.jira_type && (
+                      <span className="rounded px-1.5 py-0.5 text-xs text-slate-400 ring-1 ring-slate-200">
+                        {l.jira_type}
+                      </span>
+                    )}
+                    {l.jira_epic_key && (
+                      <a
+                        href={`${JIRA_BASE}/browse/${l.jira_epic_key}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="rounded px-1.5 py-0.5 font-mono text-xs text-violet-600 ring-1 ring-violet-200 hover:underline"
+                      >
+                        {l.jira_epic_name ?? l.jira_epic_key}
+                      </a>
+                    )}
+                  </div>
+
+                  {/* Summary */}
+                  {l.jira_summary && (
+                    <p className="mt-1 text-sm font-medium text-slate-700">{l.jira_summary}</p>
                   )}
-                  {l.jira_type && (
-                    <span className="rounded px-1.5 py-0.5 text-xs text-slate-400 ring-1 ring-slate-200">
-                      {l.jira_type}
-                    </span>
-                  )}
+
+                  {/* Burndown metadata row */}
+                  <div className="mt-1.5 flex flex-wrap gap-3 text-xs text-slate-500">
+                    {l.jira_assignee && <span>👤 {l.jira_assignee}</span>}
+                    {l.jira_sprint && (
+                      <span className={cx(
+                        "flex items-center gap-1",
+                        l.jira_sprint_state === "active" ? "text-emerald-600 font-medium" : "",
+                      )}>
+                        🔄 {l.jira_sprint}
+                        {l.jira_sprint_end && <span className="text-slate-400">(ends {l.jira_sprint_end})</span>}
+                      </span>
+                    )}
+                    {l.jira_story_points != null && (
+                      <span className="font-semibold text-slate-700">⚡ {l.jira_story_points} pts</span>
+                    )}
+                    {l.jira_due_date && (
+                      <span className={new Date(l.jira_due_date) < new Date() && l.jira_status !== "Done" ? "font-medium text-red-600" : ""}>
+                        📅 Due {l.jira_due_date}
+                      </span>
+                    )}
+                    {l.jira_labels?.length ? (
+                      <span className="flex flex-wrap gap-1">
+                        {l.jira_labels.map((lbl) => (
+                          <span key={lbl} className="rounded bg-slate-200 px-1.5 py-0.5 text-slate-600">{lbl}</span>
+                        ))}
+                      </span>
+                    ) : null}
+                  </div>
+
+                  {/* Burndown warning */}
+                  <BurndownWarning link={l} />
                 </div>
-                {l.jira_summary && (
-                  <p className="mt-0.5 text-sm text-slate-600">{l.jira_summary}</p>
-                )}
-                {l.jira_assignee && (
-                  <p className="mt-0.5 text-xs text-slate-400">Assigned: {l.jira_assignee}</p>
-                )}
+
+                <button
+                  onClick={() => handleRemove(l.id)}
+                  disabled={isPending}
+                  className="shrink-0 text-slate-300 hover:text-red-500"
+                  title="Unlink"
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M18 6L6 18M6 6l12 12" strokeLinecap="round"/>
+                  </svg>
+                </button>
               </div>
-              <button
-                onClick={() => handleRemove(l.id)}
-                disabled={isPending}
-                className="shrink-0 text-slate-300 hover:text-red-500"
-                title="Unlink"
-              >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M18 6L6 18M6 6l12 12" strokeLinecap="round"/>
-                </svg>
-              </button>
             </li>
           ))}
         </ul>
       )}
 
       {/* Add issue */}
-      <form action={addAction} className="flex items-end gap-2">
+      <form ref={formRef} action={addAction} className="flex items-end gap-2">
         <input type="hidden" name="company_id" value={companyId} />
         <div className="flex-1">
-          <label className="mb-1 block text-xs font-medium text-slate-600">Add Jira key</label>
-          <Input
-            name="jira_key"
-            placeholder="KAN-57"
-            className="font-mono uppercase"
-          />
+          <label className="mb-1 block text-xs font-medium text-slate-600">
+            Add Jira key
+            <span className="ml-1 text-slate-400">(sprint, story points &amp; assignee fetched automatically)</span>
+          </label>
+          <Input name="jira_key" placeholder="KAN-57" className="font-mono uppercase" />
         </div>
-        <Button type="submit" disabled={adding}>Link</Button>
+        <Button type="submit" disabled={adding}>{adding ? "Linking…" : "Link"}</Button>
       </form>
       {state && "error" in (state as object) && (
         <p className="mt-1.5 text-xs text-red-600">{(state as { error: string }).error}</p>
@@ -605,9 +676,12 @@ function JiraCard({
         <button
           onClick={handleRefresh}
           disabled={isPending}
-          className="mt-3 text-xs text-slate-400 hover:text-slate-700"
+          className="mt-3 flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-700"
         >
-          {isPending ? "Refreshing…" : "↻ Refresh status from Jira"}
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15" strokeLinecap="round"/>
+          </svg>
+          {isPending ? "Refreshing…" : "Refresh status from Jira"}
         </button>
       )}
     </Card>

@@ -189,6 +189,14 @@ export interface JiraLink {
   jira_assignee: string | null;
   jira_priority: string | null;
   jira_type: string | null;
+  jira_sprint: string | null;
+  jira_sprint_state: string | null;
+  jira_sprint_end: string | null;
+  jira_story_points: number | null;
+  jira_epic_key: string | null;
+  jira_epic_name: string | null;
+  jira_due_date: string | null;
+  jira_labels: string[] | null;
   added_by: string | null;
   added_at: string;
   synced_at: string | null;

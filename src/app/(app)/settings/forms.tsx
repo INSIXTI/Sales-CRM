@@ -124,7 +124,23 @@ function NewCode({ memberId }: { memberId: string }) {
 
 function PasswordReset({ email }: { email: string }) {
   const [open, setOpen] = useState(false);
-  const [state, action, pending] = useFormAction(setPasswordFor.bind(null, email));
+  const [saved, setSaved] = useState(false);
+  const [state, action, pending] = useFormAction(async (prev, fd) => {
+    const res = await setPasswordFor(email, prev, fd);
+    if (res.ok) {
+      setSaved(true);
+      setOpen(false);
+    }
+    return res;
+  });
+
+  if (saved) {
+    return (
+      <span className="mt-1 text-xs font-medium text-emerald-700">
+        ✓ Password saved
+      </span>
+    );
+  }
   if (!open) {
     return (
       <button type="button" onClick={() => setOpen(true)} className="mt-1 text-xs text-slate-500 underline">
@@ -134,16 +150,24 @@ function PasswordReset({ email }: { email: string }) {
   }
   return (
     <form onSubmit={action} className="mt-2 flex flex-wrap items-center gap-2">
-      <Input name="password" type="text" minLength={8} placeholder="New password (8+ characters)" aria-label="New password" className="max-w-56" autoComplete="off" />
+      <Input
+        name="password"
+        type="password"
+        minLength={8}
+        placeholder="New password (8+ chars)"
+        aria-label="New password"
+        className="max-w-56"
+        autoComplete="new-password"
+        autoFocus
+      />
       <Button type="submit" variant="secondary" disabled={pending}>
-        Save
+        {pending ? "Saving…" : "Save"}
       </Button>
       <button type="button" onClick={() => setOpen(false)} className="text-xs text-slate-500 underline">
         Cancel
       </button>
       <div className="w-full">
         <FormError message={state.error} />
-        {state.ok && <p className="text-xs text-emerald-700">{state.message}</p>}
       </div>
     </form>
   );
