@@ -481,14 +481,184 @@ function Def({ term, children, className }: { term: string; children: React.Reac
   );
 }
 
+// ─── Download report ──────────────────────────────────────────────────────────
+
+const STATUS_LABEL_MAP: Record<string, string> = {
+  draft: "Draft",
+  sales_ready: "Sales Ready",
+  tech_active: "Tech Active",
+  live: "Live",
+};
+
+function buildReportHtml(
+  companyName: string,
+  spec: BrandSpec,
+  changelog: BrandSpecChangelog[],
+  memberNames: Record<string, string>,
+): string {
+  const jiraUrl = process.env.NEXT_PUBLIC_JIRA_URL ?? "https://insixti.atlassian.net";
+  const now = new Date().toLocaleString("en-IN", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  const ck = (key: string, done: string[]) => (done.includes(key) ? "✓" : "○");
+  const bool = (v: boolean | null | undefined) =>
+    v === true ? "Yes" : v === false ? "No" : "—";
+  const val = (v: string | null | undefined) => v ?? "—";
+
+  const salesRows = SALES_CHECKLIST.map(
+    (item) =>
+      `<tr><td class="ck ${spec.sales_checklist_done.includes(item.key) ? "done" : "undone"}">${ck(item.key, spec.sales_checklist_done)}</td><td>${item.label}</td></tr>`,
+  ).join("");
+  const techRows = TECH_CHECKLIST.map(
+    (item) =>
+      `<tr><td class="ck ${spec.tech_checklist_done.includes(item.key) ? "done" : "undone"}">${ck(item.key, spec.tech_checklist_done)}</td><td>${item.label}</td></tr>`,
+  ).join("");
+  const clRows = [...changelog].reverse().map(
+    (c) =>
+      `<tr><td>${new Date(c.changed_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</td><td>${c.changed_by ? (memberNames[c.changed_by] ?? "—") : "—"}</td><td>${c.field_label}</td><td>${c.old_value ?? "—"}</td><td>${c.new_value ?? "—"}</td></tr>`,
+  ).join("");
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8">
+<title>${companyName} — Onboarding Report</title>
+<style>
+  body{font-family:system-ui,sans-serif;max-width:860px;margin:2rem auto;color:#1e293b;line-height:1.5}
+  h1{color:#065f46;margin-bottom:.25rem}
+  h2{border-bottom:2px solid #d1fae5;padding-bottom:.25rem;margin-top:2rem;color:#047857;font-size:1rem}
+  .meta{color:#64748b;font-size:.875rem;margin-bottom:1.5rem}
+  .badge{display:inline-block;padding:.2rem .75rem;border-radius:999px;font-size:.75rem;font-weight:600;background:#d1fae5;color:#065f46}
+  dl{display:grid;grid-template-columns:12rem 1fr;gap:.25rem 1rem;font-size:.875rem}
+  dt{color:#64748b}dd{margin:0}
+  table{width:100%;border-collapse:collapse;font-size:.8rem;margin-top:.5rem}
+  th{text-align:left;padding:.5rem .75rem;background:#f8fafc;color:#64748b;font-size:.75rem;font-weight:600;border-bottom:1px solid #e2e8f0}
+  td{padding:.4rem .75rem;border-bottom:1px solid #f1f5f9}
+  .ck{font-family:monospace;width:1.5rem}.ck.done{color:#059669}.ck.undone{color:#94a3b8}
+  @media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<h1>${companyName}</h1>
+<div class="meta">
+  Status: <span class="badge">${STATUS_LABEL_MAP[spec.status] ?? spec.status}</span>
+  &nbsp;&nbsp;·&nbsp;&nbsp;
+  ${spec.jira_ticket ? `Jira: <a href="${jiraUrl}/browse/${spec.jira_ticket}">${spec.jira_ticket}</a>` : "No Jira ticket"}
+  &nbsp;&nbsp;·&nbsp;&nbsp;Generated ${now}
+</div>
+
+<h2>Part A — Brand Details</h2>
+<dl>
+  <dt>Sales owner</dt><dd>${spec.sales_owner_id ? (memberNames[spec.sales_owner_id] ?? "—") : "—"}</dd>
+  <dt>Agreed date</dt><dd>${val(spec.agreed_date)}</dd>
+  <dt>Myshopify domain</dt><dd>${val(spec.myshopify_domain)}</dd>
+  <dt>Regions</dt><dd>${val(spec.regions)}</dd>
+  <dt>Approval contact</dt><dd>${val(spec.brand_approval_contact)}</dd>
+</dl>
+
+<h2>Part B — Verticals</h2>
+<dl>
+  <dt>60-min delivery</dt><dd>${spec.vertical_60min ? "Yes" : "No"}${spec.vertical_60min_tech ? ` · Tech: ${spec.vertical_60min_tech}` : ""}</dd>
+  <dt>3-hour delivery</dt><dd>${spec.vertical_3hour ? "Yes" : "No"}${spec.vertical_3hour_tech ? ` · Tech: ${spec.vertical_3hour_tech}` : ""}</dd>
+  <dt>Same-day delivery</dt><dd>${spec.vertical_sameday ? "Yes" : "No"}${spec.vertical_sameday_tech ? ` · Tech: ${spec.vertical_sameday_tech}` : ""}</dd>
+</dl>
+
+<h2>Part C — Agreed Charges</h2>
+<p style="font-size:.875rem">${val(spec.charges_notes)}</p>
+
+<h2>Part D — Integration Details</h2>
+<dl>
+  <dt>D1 Storefront creator</dt><dd>${val(spec.d1_creator)}</dd>
+  <dt>D2 Insixti manages checkout</dt><dd>${bool(spec.d2_manages_checkout)}</dd>
+  <dt>D3 Fulfillment values by</dt><dd>${val(spec.d3_values_by)}</dd>
+  <dt>D4 Allow theme changes</dt><dd>${bool(spec.d4_theme_changes)}</dd>
+  <dt>D5 Approval contact</dt><dd>${val(spec.d5_approval)}</dd>
+</dl>
+
+<h2>Part E — Stock &amp; Fulfillment</h2>
+<dl>
+  <dt>Warehouse names</dt><dd>${val(spec.warehouse_names)}</dd>
+  <dt>Brand pickup address</dt><dd>${val(spec.brand_pickup_address)}</dd>
+  <dt>COD 60-min</dt><dd>${bool(spec.cod_60min)}</dd>
+  <dt>COD 3-hour</dt><dd>${bool(spec.cod_3hour)}</dd>
+  <dt>COD same-day</dt><dd>${bool(spec.cod_sameday)}</dd>
+</dl>
+
+<h2>Sales Pre-handover Checklist</h2>
+<table><tbody>${salesRows}</tbody></table>
+
+<h2>Tech Readiness Checklist</h2>
+<table><tbody>${techRows}</tbody></table>
+
+${spec.notes ? `<h2>Notes</h2><p style="font-size:.875rem;white-space:pre-wrap">${spec.notes}</p>` : ""}
+
+<h2>Changelog (${changelog.length} entries)</h2>
+<table>
+  <thead><tr><th>When</th><th>By</th><th>Field</th><th>From</th><th>To</th></tr></thead>
+  <tbody>${clRows}</tbody>
+</table>
+</body></html>`;
+}
+
+function DownloadReport({
+  companyName,
+  spec,
+  changelog,
+  memberNames,
+}: {
+  companyName: string;
+  spec: BrandSpec;
+  changelog: BrandSpecChangelog[];
+  memberNames: Record<string, string>;
+}) {
+  const handleDownload = () => {
+    const html = buildReportHtml(companyName, spec, changelog, memberNames);
+    const blob = new Blob([html], { type: "text/html" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${companyName.replace(/[^a-z0-9]/gi, "-").toLowerCase()}-onboarding-report.html`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <button
+      onClick={handleDownload}
+      className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-600 shadow-sm transition hover:bg-slate-50 hover:text-slate-900"
+    >
+      <svg
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3" />
+      </svg>
+      Download report
+    </button>
+  );
+}
+
 // ─── Main export ─────────────────────────────────────────────────────────────
 
 export function OnboardingTab({
+  companyName,
   spec,
   changelog,
   team,
   memberNames,
 }: {
+  companyName: string;
   spec: BrandSpec;
   changelog: BrandSpecChangelog[];
   team: TeamMember[];
@@ -496,6 +666,14 @@ export function OnboardingTab({
 }) {
   return (
     <div className="space-y-4">
+      <div className="flex justify-end">
+        <DownloadReport
+          companyName={companyName}
+          spec={spec}
+          changelog={changelog}
+          memberNames={memberNames}
+        />
+      </div>
       <MetaCard spec={spec} />
       <PartACard spec={spec} team={team} />
       <PartBCard spec={spec} />

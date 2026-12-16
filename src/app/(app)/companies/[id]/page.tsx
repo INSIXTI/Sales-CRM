@@ -128,6 +128,7 @@ export default async function CompanyPage({
       {/* Onboarding tab */}
       {isOnboarding && spec && (
         <OnboardingTab
+          companyName={company.name}
           spec={spec}
           changelog={changelog}
           team={lookups.activeTeam}
