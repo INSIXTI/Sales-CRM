@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
+import { Badge, ButtonLink, Card, EmptyState, PageHeader, cx } from "@/components/ui";
 import { requireMember } from "@/lib/auth";
 import { getLookups, toSelect } from "@/lib/data";
 import {
@@ -20,15 +20,25 @@ import {
   todayIST,
 } from "@/lib/labels";
 import { createClient } from "@/lib/supabase/server";
-import type { Activity, Company, Contact, Deal } from "@/lib/types";
+import type { Activity, BrandSpec, BrandSpecChangelog, Company, Contact, Deal } from "@/lib/types";
 import { ActivityForm } from "./activity-form";
 import { CompanyEdit } from "./company-edit";
 import { AddContactForm, ContactCard } from "./contacts";
 import { DealForm } from "./deal-form";
+import { OnboardingTab } from "./onboarding-tab";
+import { ensureSpec } from "./onboarding-actions";
 
-export default async function CompanyPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function CompanyPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ tab?: string }>;
+}) {
   await requireMember();
   const { id } = await params;
+  const { tab } = await searchParams;
+  const isOnboarding = tab === "onboarding";
   const supabase = await createClient();
   const lookups = await getLookups();
 
@@ -40,6 +50,21 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
     supabase.from("activities").select("*").eq("company_id", id).order("occurred_at", { ascending: false }).limit(200),
   ]);
   if (!company) notFound();
+
+  // Onboarding spec (auto-created on first visit to the tab)
+  let spec: BrandSpec | null = null;
+  let changelog: BrandSpecChangelog[] = [];
+  if (isOnboarding) {
+    const allDealsForSpec = (deals ?? []) as Deal[];
+    const wonDeal = allDealsForSpec.find((d) => d.stage === "won") ?? allDealsForSpec[0] ?? null;
+    const specId = await ensureSpec(id, wonDeal?.id ?? null);
+    const [{ data: specData }, { data: changelogData }] = await Promise.all([
+      supabase.from("brand_specs").select("*").eq("id", specId).single<BrandSpec>(),
+      supabase.from("brand_spec_changelog").select("*").eq("spec_id", specId).order("changed_at", { ascending: false }).limit(200),
+    ]);
+    spec = specData;
+    changelog = (changelogData ?? []) as BrandSpecChangelog[];
+  }
 
   const allDeals = (deals ?? []) as Deal[];
   const openDeal = allDeals.find((d) => d.stage !== "won" && d.stage !== "lost") ?? null;
@@ -76,7 +101,42 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
         }
       />
 
-      <div className="grid gap-4 lg:grid-cols-5">
+      {/* Tab bar */}
+      <div className="mb-4 flex gap-1 border-b border-slate-200">
+        {[
+          { key: "",            label: "Overview" },
+          { key: "onboarding",  label: "Tech Onboarding" },
+        ].map(({ key, label: tabLabel }) => {
+          const active = key === "" ? !isOnboarding : isOnboarding;
+          return (
+            <Link
+              key={key}
+              href={key ? `?tab=${key}` : `?`}
+              className={cx(
+                "px-4 py-2 text-sm font-medium -mb-px border-b-2 transition",
+                active
+                  ? "border-emerald-600 text-emerald-700"
+                  : "border-transparent text-slate-500 hover:text-slate-800",
+              )}
+            >
+              {tabLabel}
+            </Link>
+          );
+        })}
+      </div>
+
+      {/* Onboarding tab */}
+      {isOnboarding && spec && (
+        <OnboardingTab
+          spec={spec}
+          changelog={changelog}
+          team={lookups.activeTeam}
+          memberName={lookups.memberName}
+        />
+      )}
+
+      {/* Overview tab */}
+      {!isOnboarding && <div className="grid gap-4 lg:grid-cols-5">
         <div className="space-y-4 lg:col-span-3">
           <Card title={openDeal ? "Deal" : "Start a new deal"}>
             {!openDeal && shownDeal && (
@@ -194,7 +254,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
             </Card>
           )}
         </div>
-      </div>
+      </div>}
     </>
   );
 }

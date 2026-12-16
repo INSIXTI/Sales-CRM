@@ -132,6 +132,54 @@ export interface Activity {
   source: string;
 }
 
+export type BrandSpecStatus = "draft" | "sales_ready" | "tech_active" | "live";
+
+export interface BrandSpec {
+  id: string;
+  company_id: string;
+  deal_id: string | null;
+  sales_owner_id: string | null;
+  agreed_date: string | null;
+  myshopify_domain: string | null;
+  regions: string | null;
+  brand_approval_contact: string | null;
+  vertical_60min: boolean;
+  vertical_60min_tech: string | null;
+  vertical_3hour: boolean;
+  vertical_3hour_tech: string | null;
+  vertical_sameday: boolean;
+  vertical_sameday_tech: string | null;
+  charges_notes: string | null;
+  d1_creator: string | null;
+  d2_manages_checkout: boolean | null;
+  d3_values_by: string | null;
+  d4_theme_changes: boolean | null;
+  d5_approval: string | null;
+  warehouse_names: string | null;
+  brand_pickup_address: string | null;
+  cod_60min: boolean | null;
+  cod_3hour: boolean | null;
+  cod_sameday: boolean | null;
+  sales_checklist_done: string[];
+  tech_checklist_done: string[];
+  jira_ticket: string | null;
+  status: BrandSpecStatus;
+  notes: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BrandSpecChangelog {
+  id: string;
+  spec_id: string;
+  changed_by: string | null;
+  changed_at: string;
+  field_label: string;
+  old_value: string | null;
+  new_value: string | null;
+}
+
 export interface DuplicateMatch {
   match_field: "name" | "website" | "instagram" | "phone";
   match_type: "exact" | "similar";

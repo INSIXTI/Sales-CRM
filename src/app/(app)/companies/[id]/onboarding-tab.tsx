@@ -1,0 +1,524 @@
+"use client";
+
+import { useActionState, useOptimistic } from "react";
+import { Badge, Button, Card, Field, Input, Select, Textarea, cx } from "@/components/ui";
+import type { BrandSpec, BrandSpecChangelog, TeamMember } from "@/lib/types";
+import {
+  savePartA, savePartB, savePartC, savePartD, savePartE,
+  saveMeta, toggleChecklistItem,
+} from "./onboarding-actions";
+
+// ─── Constants ──────────────────────────────────────────────────────────────
+
+const STATUS_STEPS: { key: string; label: string }[] = [
+  { key: "draft",        label: "Draft" },
+  { key: "sales_ready",  label: "Sales Ready" },
+  { key: "tech_active",  label: "Tech Active" },
+  { key: "live",         label: "Live" },
+];
+
+const SALES_CHECKLIST = [
+  { key: "s1", label: "Brand agreed to onboard; date recorded in Part A" },
+  { key: "s2", label: "Part A complete — store domain and regions filled" },
+  { key: "s3", label: "Verticals marked in Part B; tech contact named for each" },
+  { key: "s4", label: "Every agreed charge recorded in Part C, matches the agreement" },
+  { key: "s5", label: "D1–D5 in Part D answered, no row left blank" },
+  { key: "s6", label: "If theme changes allowed, brand knows Tech will request collaborator access" },
+  { key: "s7", label: "Brand knows Insixti will create an app in its store" },
+  { key: "s8", label: "Part E complete — stock plan and payment model recorded" },
+  { key: "s9", label: "Every Open item has an owner and a date" },
+  { key: "s10", label: "Completed document sent to the tech point of contact" },
+];
+
+const TECH_CHECKLIST = [
+  { key: "t1",  label: "Every Sales checklist item ticked; Parts A–E filled" },
+  { key: "t2",  label: "Open items understood; none blocks the steps below" },
+  { key: "t3",  label: "Insixti app created in the brand's store" },
+  { key: "t4",  label: "Client ID, client secret and store domain collected (not in chat)" },
+  { key: "t5",  label: "Store connected to Insixti OMS/ERP" },
+  { key: "t6",  label: "Brand's order data visible in the order system" },
+  { key: "t7",  label: "Storefront components in place per D1" },
+  { key: "t8",  label: "Checkout handled per D2" },
+  { key: "t9",  label: "Fulfillment values, shipping and delivery options added per D3" },
+  { key: "t10", label: "Collaborator access requested and received (only if D4 = Yes)" },
+  { key: "t11", label: "Changes made as a draft; nothing published yet (only if D4 = Yes)" },
+  { key: "t12", label: "Brand reviewed and approved draft per D5 (only if D4 = Yes)" },
+  { key: "t13", label: "60-min: brand knows warehouses; Operations received stock" },
+  { key: "t14", label: "3-hour/same-day: Operations confirmed brand's warehouse is ready" },
+  { key: "t15", label: "Every agreed item ticked; brand has given go-ahead" },
+  { key: "t16", label: "Tech told Operations that technical go-live is complete" },
+];
+
+const YES_NO = [
+  { value: "true",  label: "Yes" },
+  { value: "false", label: "No" },
+];
+const CREATOR_OPTIONS = [
+  { value: "brand",   label: "Brand" },
+  { value: "insixti", label: "Insixti" },
+];
+const VALUES_BY_OPTIONS = [
+  { value: "insixti", label: "Insixti" },
+  { value: "brand",   label: "Brand's own operations team" },
+];
+
+// ─── Helpers ────────────────────────────────────────────────────────────────
+
+function bool(v: boolean | null | undefined): string {
+  if (v === true)  return "Yes";
+  if (v === false) return "No";
+  return "—";
+}
+function val(v: string | null | undefined) { return v ?? "—"; }
+
+function fmt(ts: string) {
+  return new Date(ts).toLocaleString("en-IN", {
+    day: "numeric", month: "short", year: "numeric",
+    hour: "2-digit", minute: "2-digit",
+  });
+}
+
+// ─── Status bar ─────────────────────────────────────────────────────────────
+
+function StatusPipeline({ status }: { status: string }) {
+  const idx = STATUS_STEPS.findIndex((s) => s.key === status);
+  return (
+    <ol className="flex gap-0">
+      {STATUS_STEPS.map((s, i) => {
+        const done    = i < idx;
+        const current = i === idx;
+        return (
+          <li
+            key={s.key}
+            className={cx(
+              "flex-1 py-2 px-3 text-center text-xs font-medium border-y border-r first:border-l first:rounded-l-lg last:rounded-r-lg",
+              done    ? "bg-emerald-700 text-white border-emerald-700"
+              : current ? "bg-emerald-50 text-emerald-800 border-emerald-300"
+              : "bg-white text-slate-400 border-slate-200",
+            )}
+          >
+            {done && "✓ "}{s.label}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+// ─── Meta card (status + jira + notes) ──────────────────────────────────────
+
+function MetaCard({ spec }: { spec: BrandSpec }) {
+  const [state, action, pending] = useActionState(saveMeta, null);
+  const jiraUrl = process.env.NEXT_PUBLIC_JIRA_URL ?? "https://insixti.atlassian.net";
+  return (
+    <Card>
+      <StatusPipeline status={spec.status} />
+      <details className="mt-4 group">
+        <summary className="cursor-pointer text-sm font-medium text-emerald-700 select-none">Edit status &amp; Jira</summary>
+        <form action={action} className="mt-3 space-y-3">
+          <input type="hidden" name="spec_id" value={spec.id} />
+          <Field label="Status">
+            <Select name="status" defaultValue={spec.status} options={STATUS_STEPS.map((s) => ({ value: s.key, label: s.label }))} />
+          </Field>
+          <Field label="Jira ticket key" hint="e.g. INS-42">
+            <Input name="jira_ticket" defaultValue={spec.jira_ticket ?? ""} placeholder="INS-42" />
+          </Field>
+          <Field label="Notes">
+            <Textarea name="notes" defaultValue={spec.notes ?? ""} rows={3} />
+          </Field>
+          <Button type="submit" disabled={pending}>Save</Button>
+          {state && "error" in (state as object) && (
+            <p className="text-sm text-red-600">{(state as { error: string }).error}</p>
+          )}
+        </form>
+      </details>
+      {spec.jira_ticket && (
+        <div className="mt-3 flex items-center gap-2 text-sm">
+          <span className="text-slate-500">Jira:</span>
+          <a
+            href={`${jiraUrl}/browse/${spec.jira_ticket}`}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 rounded bg-blue-50 px-2 py-0.5 font-mono text-blue-700 hover:bg-blue-100"
+          >
+            {spec.jira_ticket}
+            <svg className="h-3 w-3" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5">
+              <path d="M5 2H2a1 1 0 00-1 1v7a1 1 0 001 1h7a1 1 0 001-1V7M7 1h4m0 0v4m0-4L5 7" strokeLinecap="round" strokeLinejoin="round"/>
+            </svg>
+          </a>
+        </div>
+      )}
+      {spec.notes && <p className="mt-2 whitespace-pre-line text-sm text-slate-600">{spec.notes}</p>}
+    </Card>
+  );
+}
+
+// ─── Part A ──────────────────────────────────────────────────────────────────
+
+function PartACard({ spec, team }: { spec: BrandSpec; team: TeamMember[] }) {
+  const [, action, pending] = useActionState(savePartA, null);
+  const teamOptions = team.map((m) => ({ value: m.id, label: m.full_name }));
+  return (
+    <Card title="Part A — Brand &amp; Contacts">
+      <dl className="mb-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+        <Def term="Sales owner">{val(team.find((m) => m.id === spec.sales_owner_id)?.full_name)}</Def>
+        <Def term="Agreed date">{val(spec.agreed_date)}</Def>
+        <Def term="Myshopify domain">{val(spec.myshopify_domain)}</Def>
+        <Def term="Regions">{val(spec.regions)}</Def>
+        <Def term="Brand approval contact" className="col-span-2">{val(spec.brand_approval_contact)}</Def>
+      </dl>
+      <details>
+        <summary className="cursor-pointer text-sm font-medium text-emerald-700 select-none">Edit Part A</summary>
+        <form action={action} className="mt-3 space-y-3">
+          <input type="hidden" name="spec_id" value={spec.id} />
+          <Field label="Sales owner">
+            <Select name="sales_owner_id" defaultValue={spec.sales_owner_id ?? ""} options={teamOptions} placeholder="— select —" />
+          </Field>
+          <Field label="Date brand agreed to onboard">
+            <Input type="date" name="agreed_date" defaultValue={spec.agreed_date ?? ""} />
+          </Field>
+          <Field label="Myshopify domain" hint="e.g. brand-name.myshopify.com">
+            <Input name="myshopify_domain" defaultValue={spec.myshopify_domain ?? ""} />
+          </Field>
+          <Field label="Regions">
+            <Input name="regions" defaultValue={spec.regions ?? ""} placeholder="Mumbai, Delhi…" />
+          </Field>
+          <Field label="Brand-side approval contact" hint="Name, phone, email">
+            <Input name="brand_approval_contact" defaultValue={spec.brand_approval_contact ?? ""} />
+          </Field>
+          <Button type="submit" disabled={pending}>Save Part A</Button>
+        </form>
+      </details>
+    </Card>
+  );
+}
+
+// ─── Part B ──────────────────────────────────────────────────────────────────
+
+function PartBCard({ spec }: { spec: BrandSpec }) {
+  const [, action, pending] = useActionState(savePartB, null);
+  return (
+    <Card title="Part B — Delivery Verticals">
+      <table className="mb-3 w-full text-sm">
+        <thead>
+          <tr className="text-left text-xs text-slate-500">
+            <th className="pb-1 font-medium">Vertical</th>
+            <th className="pb-1 font-medium">Agreed</th>
+            <th className="pb-1 font-medium">Tech contact</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {[
+            { label: "60-minute", agreed: spec.vertical_60min, tech: spec.vertical_60min_tech },
+            { label: "3-hour (3R)", agreed: spec.vertical_3hour, tech: spec.vertical_3hour_tech },
+            { label: "Same-day", agreed: spec.vertical_sameday, tech: spec.vertical_sameday_tech },
+          ].map((row) => (
+            <tr key={row.label}>
+              <td className="py-1 pr-3 font-medium text-slate-700">{row.label}</td>
+              <td className="py-1 pr-3">
+                <Badge className={row.agreed ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-500"}>
+                  {row.agreed ? "Yes" : "No"}
+                </Badge>
+              </td>
+              <td className="py-1 text-slate-600">{val(row.tech)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <details>
+        <summary className="cursor-pointer text-sm font-medium text-emerald-700 select-none">Edit Part B</summary>
+        <form action={action} className="mt-3 space-y-3">
+          <input type="hidden" name="spec_id" value={spec.id} />
+          {[
+            { label: "60-minute", key: "60min" },
+            { label: "3-hour (3R)", key: "3hour" },
+            { label: "Same-day", key: "sameday" },
+          ].map(({ label, key }) => (
+            <div key={key} className="rounded-lg border border-slate-200 p-3 space-y-2">
+              <p className="text-sm font-medium text-slate-700">{label}</p>
+              <Field label="Agreed">
+                <Select
+                  name={`vertical_${key}`}
+                  defaultValue={String((spec as Record<string, unknown>)[`vertical_${key}`] ?? false)}
+                  options={YES_NO}
+                />
+              </Field>
+              <Field label="Tech point of contact">
+                <Input
+                  name={`vertical_${key}_tech`}
+                  defaultValue={(spec as Record<string, string | null>)[`vertical_${key}_tech`] ?? ""}
+                  placeholder="Name or role"
+                />
+              </Field>
+            </div>
+          ))}
+          <Button type="submit" disabled={pending}>Save Part B</Button>
+        </form>
+      </details>
+    </Card>
+  );
+}
+
+// ─── Part C ──────────────────────────────────────────────────────────────────
+
+function PartCCard({ spec }: { spec: BrandSpec }) {
+  const [, action, pending] = useActionState(savePartC, null);
+  return (
+    <Card title="Part C — Agreed Charges">
+      {spec.charges_notes
+        ? <p className="mb-3 whitespace-pre-line text-sm text-slate-700">{spec.charges_notes}</p>
+        : <p className="mb-3 text-sm text-slate-400">No charges recorded yet.</p>}
+      <details>
+        <summary className="cursor-pointer text-sm font-medium text-emerald-700 select-none">Edit Part C</summary>
+        <form action={action} className="mt-3 space-y-3">
+          <input type="hidden" name="spec_id" value={spec.id} />
+          <Field label="Agreed charges" hint="Record each charge, the amount, basis, vertical it applies to, and when it is billed.">
+            <Textarea name="charges_notes" defaultValue={spec.charges_notes ?? ""} rows={6} />
+          </Field>
+          <Button type="submit" disabled={pending}>Save Part C</Button>
+        </form>
+      </details>
+    </Card>
+  );
+}
+
+// ─── Part D ──────────────────────────────────────────────────────────────────
+
+function PartDCard({ spec }: { spec: BrandSpec }) {
+  const [, action, pending] = useActionState(savePartD, null);
+  return (
+    <Card title="Part D — Storefront Decisions">
+      <dl className="mb-3 space-y-2 text-sm">
+        <Def term="D1 — Who creates storefront components">{val(spec.d1_creator)}</Def>
+        <Def term="D2 — Insixti manages checkout">{bool(spec.d2_manages_checkout)}</Def>
+        <Def term="D3 — Who adds fulfillment values">{val(spec.d3_values_by)}</Def>
+        <Def term="D4 — Allow theme changes">{bool(spec.d4_theme_changes)}</Def>
+        <Def term="D5 — Approval contact (if D4 = Yes)">{val(spec.d5_approval)}</Def>
+      </dl>
+      <details>
+        <summary className="cursor-pointer text-sm font-medium text-emerald-700 select-none">Edit Part D</summary>
+        <form action={action} className="mt-3 space-y-3">
+          <input type="hidden" name="spec_id" value={spec.id} />
+          <Field label="D1 — Who creates storefront components">
+            <Select name="d1_creator" defaultValue={spec.d1_creator ?? ""} options={CREATOR_OPTIONS} placeholder="— select —" />
+          </Field>
+          <Field label="D2 — Does Insixti manage the checkout page">
+            <Select name="d2_manages_checkout" defaultValue={spec.d2_manages_checkout == null ? "" : String(spec.d2_manages_checkout)} options={YES_NO} placeholder="— select —" />
+          </Field>
+          <Field label="D3 — Who adds fulfillment values, shipping and delivery options">
+            <Select name="d3_values_by" defaultValue={spec.d3_values_by ?? ""} options={VALUES_BY_OPTIONS} placeholder="— select —" />
+          </Field>
+          <Field label="D4 — Does the brand allow theme changes">
+            <Select name="d4_theme_changes" defaultValue={spec.d4_theme_changes == null ? "" : String(spec.d4_theme_changes)} options={YES_NO} placeholder="— select —" />
+          </Field>
+          <Field label="D5 — Who at brand approves draft changes, and how">
+            <Input name="d5_approval" defaultValue={spec.d5_approval ?? ""} placeholder="Name and channel" />
+          </Field>
+          <Button type="submit" disabled={pending}>Save Part D</Button>
+        </form>
+      </details>
+    </Card>
+  );
+}
+
+// ─── Part E ──────────────────────────────────────────────────────────────────
+
+function PartECard({ spec }: { spec: BrandSpec }) {
+  const [, action, pending] = useActionState(savePartE, null);
+  return (
+    <Card title="Part E — Inventory &amp; Payment">
+      <dl className="mb-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+        <Def term="Warehouse names (60-min)">{val(spec.warehouse_names)}</Def>
+        <Def term="Brand pickup address (3h/same-day)">{val(spec.brand_pickup_address)}</Def>
+        <Def term="COD — 60-min">{bool(spec.cod_60min)}</Def>
+        <Def term="COD — 3-hour">{bool(spec.cod_3hour)}</Def>
+        <Def term="COD — same-day">{bool(spec.cod_sameday)}</Def>
+      </dl>
+      <details>
+        <summary className="cursor-pointer text-sm font-medium text-emerald-700 select-none">Edit Part E</summary>
+        <form action={action} className="mt-3 space-y-3">
+          <input type="hidden" name="spec_id" value={spec.id} />
+          <Field label="Warehouse names (60-min only)">
+            <Input name="warehouse_names" defaultValue={spec.warehouse_names ?? ""} />
+          </Field>
+          <Field label="Brand pickup address (3-hour / same-day)">
+            <Input name="brand_pickup_address" defaultValue={spec.brand_pickup_address ?? ""} />
+          </Field>
+          <div className="grid grid-cols-3 gap-3">
+            <Field label="COD — 60-min">
+              <Select name="cod_60min" defaultValue={spec.cod_60min == null ? "" : String(spec.cod_60min)} options={YES_NO} placeholder="—" />
+            </Field>
+            <Field label="COD — 3-hour">
+              <Select name="cod_3hour" defaultValue={spec.cod_3hour == null ? "" : String(spec.cod_3hour)} options={YES_NO} placeholder="—" />
+            </Field>
+            <Field label="COD — same-day">
+              <Select name="cod_sameday" defaultValue={spec.cod_sameday == null ? "" : String(spec.cod_sameday)} options={YES_NO} placeholder="—" />
+            </Field>
+          </div>
+          <Button type="submit" disabled={pending}>Save Part E</Button>
+        </form>
+      </details>
+    </Card>
+  );
+}
+
+// ─── Checklist card ──────────────────────────────────────────────────────────
+
+function ChecklistCard({
+  title, items, done, specId, companyId, listType,
+}: {
+  title: string;
+  items: { key: string; label: string }[];
+  done: string[];
+  specId: string;
+  companyId: string;
+  listType: "sales" | "tech";
+}) {
+  const [optimisticDone, toggle] = useOptimistic(done, (prev, key: string) =>
+    prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key],
+  );
+  const ticked = optimisticDone.length;
+  return (
+    <Card title={
+      <span className="flex items-center gap-2">
+        {title}
+        <Badge className={ticked === items.length ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}>
+          {ticked}/{items.length}
+        </Badge>
+      </span>
+    }>
+      <ul className="space-y-2">
+        {items.map((item) => {
+          const checked = optimisticDone.includes(item.key);
+          return (
+            <li key={item.key}>
+              <form
+                action={async () => {
+                  toggle(item.key);
+                  await toggleChecklistItem(specId, companyId, listType, item.key);
+                }}
+              >
+                <button
+                  type="submit"
+                  className={cx(
+                    "flex w-full items-start gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm transition hover:bg-slate-50",
+                    checked ? "text-slate-500 line-through" : "text-slate-800",
+                  )}
+                >
+                  <span className={cx(
+                    "mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border",
+                    checked ? "border-emerald-600 bg-emerald-600 text-white" : "border-slate-300 bg-white",
+                  )}>
+                    {checked && (
+                      <svg className="h-3 w-3" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M2 6l3 3 5-5" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    )}
+                  </span>
+                  {item.label}
+                </button>
+              </form>
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
+  );
+}
+
+// ─── Changelog ───────────────────────────────────────────────────────────────
+
+function ChangelogCard({
+  entries, memberName,
+}: {
+  entries: BrandSpecChangelog[];
+  memberName: (id: string | null | undefined) => string;
+}) {
+  if (entries.length === 0) {
+    return (
+      <Card title="Changelog">
+        <p className="text-sm text-slate-400">No changes recorded yet.</p>
+      </Card>
+    );
+  }
+  return (
+    <Card title={`Changelog (${entries.length})`}>
+      <ol className="space-y-3">
+        {entries.map((e) => (
+          <li key={e.id} className="border-l-2 border-slate-200 pl-3 text-sm">
+            <div className="flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
+              <time>{fmt(e.changed_at)}</time>
+              <span>·</span>
+              <span className="font-medium text-slate-700">{memberName(e.changed_by)}</span>
+              <span>·</span>
+              <span className="font-medium text-slate-800">{e.field_label}</span>
+            </div>
+            <div className="mt-0.5 flex flex-wrap items-center gap-1 text-xs">
+              {e.old_value && (
+                <span className="rounded bg-red-50 px-1.5 py-0.5 text-red-700 line-through">{e.old_value}</span>
+              )}
+              {e.old_value && e.new_value && <span className="text-slate-400">→</span>}
+              {e.new_value && (
+                <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-emerald-700">{e.new_value}</span>
+              )}
+              {!e.old_value && !e.new_value && <span className="text-slate-400">cleared</span>}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </Card>
+  );
+}
+
+// ─── Shared helper ───────────────────────────────────────────────────────────
+
+function Def({ term, children, className }: { term: string; children: React.ReactNode; className?: string }) {
+  return (
+    <div className={className}>
+      <dt className="text-xs text-slate-500">{term}</dt>
+      <dd className="text-slate-800">{children}</dd>
+    </div>
+  );
+}
+
+// ─── Main export ─────────────────────────────────────────────────────────────
+
+export function OnboardingTab({
+  spec,
+  changelog,
+  team,
+  memberName,
+}: {
+  spec: BrandSpec;
+  changelog: BrandSpecChangelog[];
+  team: TeamMember[];
+  memberName: (id: string | null | undefined) => string;
+}) {
+  return (
+    <div className="space-y-4">
+      <MetaCard spec={spec} />
+      <PartACard spec={spec} team={team} />
+      <PartBCard spec={spec} />
+      <PartCCard spec={spec} />
+      <PartDCard spec={spec} />
+      <PartECard spec={spec} />
+      <ChecklistCard
+        title="Sales Pre-handover Checklist"
+        items={SALES_CHECKLIST}
+        done={spec.sales_checklist_done}
+        specId={spec.id}
+        companyId={spec.company_id}
+        listType="sales"
+      />
+      <ChecklistCard
+        title="Tech Readiness Checklist"
+        items={TECH_CHECKLIST}
+        done={spec.tech_checklist_done}
+        specId={spec.id}
+        companyId={spec.company_id}
+        listType="tech"
+      />
+      <ChangelogCard entries={changelog} memberName={memberName} />
+    </div>
+  );
+}
