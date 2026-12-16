@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { friendlyError, type ActionState } from "@/lib/errors";
 import { str } from "@/lib/form";
+import { SETUP_CODE_DAYS, newSetupCode } from "@/lib/setup-code";
+import { setMemberPassword } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 const done = () => {
@@ -50,10 +52,35 @@ export async function addMember(_prev: ActionState, fd: FormData): Promise<Actio
   const domain = process.env.NEXT_PUBLIC_GOOGLE_WORKSPACE_DOMAIN ?? "insixti.com";
   if (!email.endsWith("@" + domain)) return { error: `Use an @${domain} Google account.` };
   const supabase = await createClient();
-  const { error } = await supabase.from("team_members").insert({ email, full_name: fullName, role: str(fd, "role") ?? "rep" });
+  const setup = newSetupCode();
+  const { error } = await supabase.from("team_members").insert({
+    email,
+    full_name: fullName,
+    role: str(fd, "role") ?? "rep",
+    setup_code_hash: setup.hash,
+    setup_code_expires_at: setup.expiresAt,
+  });
   if (error) return { error: friendlyError(error) };
   done();
-  return { ok: true, message: `${fullName} can now sign in.` };
+  return { ok: true, message: setupMessage(fullName, setup.code) };
+}
+
+const setupMessage = (name: string, code: string) =>
+  `Setup code for ${name}: ${code}. Send it to them privately. They enter it under “Set up my account” on the sign-in page. It works for ${SETUP_CODE_DAYS} days and is shown only once.`;
+
+export async function newCodeFor(memberId: string): Promise<ActionState> {
+  await requireAdmin();
+  const supabase = await createClient();
+  const setup = newSetupCode();
+  const { data, error } = await supabase
+    .from("team_members")
+    .update({ setup_code_hash: setup.hash, setup_code_expires_at: setup.expiresAt })
+    .eq("id", memberId)
+    .is("user_id", null)
+    .select("full_name")
+    .single();
+  if (error) return { error: friendlyError(error) };
+  return { ok: true, message: setupMessage(data.full_name, setup.code) };
 }
 
 export async function updateMember(id: string, fd: FormData) {
@@ -65,4 +92,14 @@ export async function updateMember(id: string, fd: FormData) {
   if (id === me.id && (role !== "admin" || !active)) return;
   await supabase.from("team_members").update({ role, active }).eq("id", id);
   done();
+}
+
+/** Admin sets a temporary password for a teammate (first login or forgotten password). */
+export async function setPasswordFor(email: string, _prev: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAdmin();
+  const password = (fd.get("password") as string | null) ?? "";
+  const problem = await setMemberPassword(email, password);
+  if (problem) return { error: problem };
+  done();
+  return { ok: true, message: "Password set. Share it with them privately." };
 }

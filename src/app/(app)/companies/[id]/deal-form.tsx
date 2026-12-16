@@ -1,8 +1,8 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { Button, Field, FormError, Input, Select, Textarea } from "@/components/ui";
-import type { ActionState } from "@/lib/errors";
+import { useFormAction } from "@/lib/use-form-action";
 import { SERVICES, STAGES, formatINR, needsNextStep } from "@/lib/labels";
 import type { Deal, DealStage } from "@/lib/types";
 import { startNewDeal, updateDeal } from "../actions";
@@ -25,14 +25,14 @@ export function DealForm({
   today: string;
 }) {
   const action = deal ? updateDeal.bind(null, deal.id, companyId) : startNewDeal.bind(null, companyId);
-  const [state, formAction, pending] = useActionState<ActionState, FormData>(action, {});
+  const [state, formAction, pending] = useFormAction(action);
   const [stage, setStage] = useState<DealStage>(deal?.stage ?? "research");
   const [price, setPrice] = useState(deal?.quoted_price_per_order?.toString() ?? "");
   const [orders, setOrders] = useState(deal?.expected_monthly_orders?.toString() ?? "");
   const value = Number(price) * Number(orders);
 
   return (
-    <form action={formAction} className="space-y-4">
+    <form onSubmit={formAction} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Stage" required>
           <Select name="stage" value={stage} onChange={(e) => setStage(e.target.value as DealStage)} options={STAGES} />

@@ -1,19 +1,19 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { Button, FormError } from "@/components/ui";
-import type { ActionState } from "@/lib/errors";
+import { useFormAction } from "@/lib/use-form-action";
 import type { Company } from "@/lib/types";
 import { updateCompany } from "../actions";
 import { CompanyFields, type OptionLists } from "../company-fields";
 import { DuplicateWarning, useDuplicateCheck } from "../duplicate-warning";
 
 export function CompanyEdit({ company, options, servedCityIds }: { company: Company; options: OptionLists; servedCityIds: string[] }) {
-  const [state, action, pending] = useActionState<ActionState, FormData>(updateCompany.bind(null, company.id), {});
+  const [state, action, pending] = useFormAction(updateCompany.bind(null, company.id));
   const [identity, setIdentity] = useState<{ name?: string; website?: string; instagram?: string }>({});
   const dup = useDuplicateCheck({ ...identity, excludeCompanyId: company.id });
   return (
-    <form action={action} className="space-y-4">
+    <form onSubmit={action} className="space-y-4">
       <CompanyFields options={options} company={company} servedCityIds={servedCityIds} onIdentityChange={(f, v) => setIdentity((s) => ({ ...s, [f]: v }))} />
       <DuplicateWarning matches={dup.matches} phoneErrors={[]} />
       <FormError message={state.error} />

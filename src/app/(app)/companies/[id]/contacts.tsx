@@ -1,8 +1,8 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { Badge, Button, Field, FormError, Input, Select, Textarea } from "@/components/ui";
-import type { ActionState } from "@/lib/errors";
+import { useFormAction } from "@/lib/use-form-action";
 import { PHONE_STATUSES, ROLE_TYPES, label } from "@/lib/labels";
 import { formatPhone, phoneDigits } from "@/lib/phone";
 import type { Contact } from "@/lib/types";
@@ -45,11 +45,11 @@ function ContactInputs({ contact, sources }: { contact?: Contact; sources: Choic
 
 export function AddContactForm({ companyId, sources }: { companyId: string; sources: Choice[] }) {
   const [open, setOpen] = useState(false);
-  const [state, action, pending] = useActionState<ActionState, FormData>(async (prev, fd) => {
+  const [state, action, pending] = useFormAction(async (prev, fd) => {
     const res = await addContact(companyId, prev, fd);
     if (res.ok) setOpen(false);
     return res;
-  }, {});
+  });
   if (!open) {
     return (
       <Button variant="secondary" type="button" onClick={() => setOpen(true)}>
@@ -58,7 +58,7 @@ export function AddContactForm({ companyId, sources }: { companyId: string; sour
     );
   }
   return (
-    <form action={action} className="space-y-3 rounded-lg border border-slate-200 p-3">
+    <form onSubmit={action} className="space-y-3 rounded-lg border border-slate-200 p-3">
       <ContactInputs sources={sources} />
       <Field label="Phone" hint="Separate two numbers with / or a comma. Indian numbers don't need +91.">
         <Input name="phones" inputMode="tel" />
@@ -78,11 +78,11 @@ export function AddContactForm({ companyId, sources }: { companyId: string; sour
 
 export function ContactCard({ contact, companyId, sources }: { contact: Contact; companyId: string; sources: Choice[] }) {
   const [editing, setEditing] = useState(false);
-  const [state, action, pending] = useActionState<ActionState, FormData>(async (prev, fd) => {
+  const [state, action, pending] = useFormAction(async (prev, fd) => {
     const res = await updateContact(contact.id, companyId, prev, fd);
     if (res.ok) setEditing(false);
     return res;
-  }, {});
+  });
   const phones = [...(contact.contact_phones ?? [])].sort((a, b) => Number(b.is_primary) - Number(a.is_primary));
 
   return (
@@ -145,7 +145,7 @@ export function ContactCard({ contact, companyId, sources }: { contact: Contact;
       </ul>
 
       {editing && (
-        <form action={action} className="mt-3 space-y-3 border-t border-slate-100 pt-3">
+        <form onSubmit={action} className="mt-3 space-y-3 border-t border-slate-100 pt-3">
           <ContactInputs contact={contact} sources={sources} />
           <Field label="Add phone numbers">
             <Input name="add_phones" inputMode="tel" />

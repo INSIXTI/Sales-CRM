@@ -1,8 +1,8 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Button, Field, FormError, Input, Select, Textarea } from "@/components/ui";
-import type { ActionState } from "@/lib/errors";
+import { useFormAction } from "@/lib/use-form-action";
 import { ACTIVITY_TYPES, OUTCOMES } from "@/lib/labels";
 import type { ActivityType } from "@/lib/types";
 import { logActivity } from "../actions";
@@ -20,15 +20,15 @@ export function ActivityForm({
 }) {
   const [type, setType] = useState<ActivityType>("call");
   const formRef = useRef<HTMLFormElement>(null);
-  const [state, action, pending] = useActionState<ActionState, FormData>(async (prev, fd) => {
+  const [state, action, pending] = useFormAction(async (prev, fd) => {
     const res = await logActivity(companyId, dealId, prev, fd);
     if (res.ok) formRef.current?.reset();
     return res;
-  }, {});
+  });
   const outcomes = OUTCOMES.filter((o) => o.for.includes(type));
 
   return (
-    <form ref={formRef} action={action} className="space-y-3">
+    <form ref={formRef} onSubmit={action} className="space-y-3">
       <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Activity type">
         {ACTIVITY_TYPES.map((t) => (
           <label key={t.value} className="cursor-pointer rounded-full border border-slate-300 px-3 py-1 text-sm has-[:checked]:border-emerald-700 has-[:checked]:bg-emerald-700 has-[:checked]:text-white">

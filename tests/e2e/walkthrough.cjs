@@ -159,6 +159,62 @@ const assert = (ok, msg) => { if (!ok) throw new Error("FAILED: " + msg); consol
   assert(true, "admin adds city; duplicate city rejected");
   await p.screenshot({ path: SHOTS + "/06-settings.png", fullPage: true });
 
+  // Invite a new teammate, who then sets up their own account from the sign-in page
+  await p.goto(APP + "/settings");
+  await p.fill('input[name="full_name"]', "Shivam (test)");
+  await p.fill('input[name="email"]', "newbie@insixti.com");
+  await p.click('form:has(input[name="full_name"]) button:has-text("Add")');
+  await p.waitForSelector("text=Setup code for Shivam (test)");
+  const code = (await p.textContent("body")).match(/Setup code for Shivam \(test\): ([A-Z0-9]{4}-[A-Z0-9]{4})/)[1];
+  assert(Boolean(code), "admin sees a one-time setup code");
+  const fresh = await (await browser.newContext()).newPage();
+  await fresh.goto(APP + "/companies");
+  await fresh.waitForURL(/\/login/);
+  await fresh.waitForLoadState("networkidle");
+  await fresh.fill('input[name="email"]', "newbie@insixti.com");
+  await fresh.fill('input[name="password"]', "wrong-password");
+  await fresh.click('button:has-text("Sign in")');
+  await fresh.waitForSelector("text=Wrong email or password");
+  await fresh.click("button:has-text(\"Set up my account\")");
+  await fresh.fill('input[name="email"]', "newbie@insixti.com");
+  await fresh.fill('input[name="code"]', "AAAA-BBBB");
+  await fresh.fill('input[name="password"]', "my-own-pass-1");
+  await fresh.fill('input[name="confirm"]', "my-own-pass-1");
+  await fresh.click('button:has-text("Set up my account")');
+  await fresh.waitForSelector("text=don't match, or the code has expired");
+  assert(true, "wrong setup code rejected");
+  await fresh.fill('input[name="code"]', code.toLowerCase());
+  await fresh.fill('input[name="password"]', "my-own-pass-1");
+  await fresh.fill('input[name="confirm"]', "my-own-pass-1");
+  await fresh.click('button:has-text("Set up my account")');
+  await fresh.waitForURL(/\/companies/);
+  assert((await fresh.textContent("body")).includes("Shivam (test)"), "invited member sets up account and lands in the CRM");
+  // Someone not on the team cannot create an account
+  const stranger = await (await browser.newContext()).newPage();
+  await stranger.goto(APP + "/login", { waitUntil: "networkidle" });
+  await stranger.click("button:has-text(\"Set up my account\")");
+  await stranger.fill('input[name="email"]', "random@insixti.com");
+  await stranger.fill('input[name="code"]', code);
+  await stranger.fill('input[name="password"]', "whatever-123");
+  await stranger.fill('input[name="confirm"]', "whatever-123");
+  await stranger.click('button:has-text("Set up my account")');
+  await stranger.waitForSelector("text=don't match, or the code has expired");
+  assert(true, "uninvited email cannot set up an account");
+  // Admin resets the newbie's password; the new one works
+  const row = p.locator("li", { hasText: "newbie@insixti.com" });
+  await row.locator("text=Set password").click();
+  await row.locator('input[name="password"]').fill("reset-pass-99");
+  await row.locator('button:has-text("Save")').click();
+  await p.waitForSelector("text=Password set.");
+  await fresh.context().clearCookies();
+  await fresh.goto(APP + "/login", { waitUntil: "networkidle" });
+  await fresh.fill('input[name="email"]', "newbie@insixti.com");
+  await fresh.fill('input[name="password"]', "reset-pass-99");
+  await fresh.click('button:has-text("Sign in")');
+  await fresh.waitForURL(/\/companies/);
+  assert(true, "admin password reset works");
+  await fresh.screenshot({ path: SHOTS + "/11-after-login.png" });
+
   // Rep: sees data, cannot edit settings
   const r = await pageAs("rep@insixti.com", { width: 390, height: 844 });
   await r.goto(APP + "/companies");

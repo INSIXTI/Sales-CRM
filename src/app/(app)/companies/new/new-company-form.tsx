@@ -1,9 +1,9 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { Button, Card, Field, FormError, Input, Select } from "@/components/ui";
 import { ROLE_TYPES } from "@/lib/labels";
-import type { ActionState } from "@/lib/errors";
+import { useFormAction } from "@/lib/use-form-action";
 import { createCompany } from "../actions";
 import { CompanyFields, type OptionLists } from "../company-fields";
 import { DuplicateWarning, useDuplicateCheck } from "../duplicate-warning";
@@ -19,12 +19,12 @@ export function NewCompanyForm({
   meId: string;
   today: string;
 }) {
-  const [state, action, pending] = useActionState<ActionState, FormData>(createCompany, {});
+  const [state, action, pending] = useFormAction(createCompany);
   const [identity, setIdentity] = useState({ name: "", website: "", instagram: "", phones: "" });
   const dup = useDuplicateCheck(identity);
 
   return (
-    <form action={action} className="space-y-4">
+    <form onSubmit={action} className="space-y-4">
       <Card title="Brand">
         <CompanyFields options={options} onIdentityChange={(f, v) => setIdentity((s) => ({ ...s, [f]: v }))} />
       </Card>

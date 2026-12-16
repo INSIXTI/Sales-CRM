@@ -6,13 +6,13 @@ DM and meeting, follow-ups, and onboarding after a deal is won.
 - **App:** Next.js (App Router, TypeScript, Tailwind). It works on phones and can be installed
   as an app from the browser.
 - **Backend:** Supabase. Postgres holds the data and every rule, with row level security.
-  Sign-in is with Google, limited to people on the team list.
+  Sign-in is with email and password, limited to people on the team list.
 
 ## What's built so far (Phase 1)
 
 | Area | What it does |
 |---|---|
-| Sign-in | Google sign-in for @insixti.com accounts. Only people listed in **Settings → Team** and set to Active can get in. |
+| Sign-in | Email and password. An admin adds a teammate in **Settings → Team** and gets a one-time setup code, valid for 7 days, to pass on privately. The teammate enters that code under **Set up my account** on the sign-in page and chooses a password. Nobody else can create an account. Admins reset forgotten passwords from Settings, so no emails are sent. Google sign-in is built in but turned off. |
 | Brands | One record per brand. Search and filter by stage, owner and city. Card layout on phones, table on laptops. |
 | Duplicate checks | While you type, the form checks the brand name, website, Instagram handle and phone numbers. An exact match blocks saving. A similar name, such as "Snitch" and "Snitch Official", shows a warning with the existing brand and its owner. The database enforces the same rules. |
 | Contacts | Several contacts per brand and several numbers per contact. Numbers are stored as +91… and an Indian number doesn't need +91 typed. Each number has a status (valid, wrong, incoming off, customer care, left the company). A contact can be marked "left the company" without deleting them. There are tap-to-call and WhatsApp links. |
@@ -36,8 +36,8 @@ cp .env.example .env.local  # local keys are already filled in
 npm run dev
 ```
 
-Google sign-in needs a real Google OAuth client (see below). For local testing,
-`tests/e2e/walkthrough.cjs` shows how to sign in test users with a password instead.
+Add `SUPABASE_SECRET_KEY` to `.env.local`; the value is `SECRET_KEY` in the output of `npx supabase status`.
+To get in locally, insert yourself into `team_members` with a setup code (see step 3 below), then use **Set up my account**.
 
 Checks:
 
@@ -57,24 +57,27 @@ npm run test:e2e                                # browser walk-through (needs Pl
    npx supabase db push
    ```
 
-2. **Google sign-in.**
-   - In Google Cloud, create an OAuth client of type **Web application**. Set its consent screen to **Internal**, so only @insixti.com accounts can use it.
-   - Add `https://<project-ref>.supabase.co/auth/v1/callback` as an authorised redirect URI.
-   - In Supabase, go to **Authentication → Providers → Google** and paste the client ID and secret.
+2. **Sign-in settings.** In Supabase, go to **Authentication → Sign In / Providers**:
+   - Keep **Email** enabled.
+   - Turn **off** "Allow new users to sign up". The app creates accounts itself, and only for emails on the team list.
    - Under **Authentication → URL configuration**, set the site URL to the app's URL.
 
-3. **First admins.** Add them once in the Supabase SQL editor. Everyone after that is added from **Settings → Team**.
+3. **First admins.** Add them once in the Supabase SQL editor. Pick a setup code for each person, made of 8 letters or digits, and give it to them privately. Everyone after that is added from **Settings → Team**, which creates the codes for you.
 
    ```sql
-   insert into public.team_members (email, full_name, role) values
-     ('<siddarth's email>', 'Siddarth', 'admin'),
-     ('<gautam's email>', 'Gautam', 'admin');
+   insert into public.team_members (email, full_name, role, setup_code_hash, setup_code_expires_at) values
+     ('name@insixti.com', 'Name', 'admin', encode(sha256('ABCD2345'::bytea), 'hex'), now() + interval '7 days');
    ```
+
+   Each person then opens the app, chooses **Set up my account**, and enters their email, the code (shown as ABCD-2345) and a password.
 
 4. **Hosting.** Deploy on Vercel or Cloudflare with these environment variables:
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`: the project's publishable (anon) key
-   - `NEXT_PUBLIC_GOOGLE_WORKSPACE_DOMAIN`: optional, defaults to `insixti.com`
+   - `SUPABASE_SECRET_KEY`: the project's secret (service role) key. It is server-only, so never add a `NEXT_PUBLIC_` prefix.
+   - `NEXT_PUBLIC_GOOGLE_WORKSPACE_DOMAIN`: optional, defaults to `insixti.com`. Teammates must use this email domain.
+
+   **Turning on Google sign-in later:** create a Google OAuth client (type Internal) and add it under Supabase → Providers → Google. Then set `NEXT_PUBLIC_ENABLE_GOOGLE_SIGNIN=true`.
 
 ## Layout
 
@@ -82,7 +85,7 @@ npm run test:e2e                                # browser walk-through (needs Pl
 supabase/migrations/   database schema, rules, automations, row level security
 supabase/tests/        database rule tests (run by scripts/test-db.sh)
 src/app/(app)/         signed-in screens: companies (brands), settings
-src/app/login, auth/   Google sign-in and sign-out
+src/app/login, auth/   sign-in, account setup and sign-out
 src/lib/               Supabase clients, labels, phone parsing, form helpers
 tests/e2e/             browser walk-through
 ```
