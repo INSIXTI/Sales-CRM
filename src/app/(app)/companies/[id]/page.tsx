@@ -131,7 +131,7 @@ export default async function CompanyPage({
           spec={spec}
           changelog={changelog}
           team={lookups.activeTeam}
-          memberName={lookups.memberName}
+          memberNames={Object.fromEntries(lookups.activeTeam.map((m) => [m.id, m.full_name]))}
         />
       )}
 

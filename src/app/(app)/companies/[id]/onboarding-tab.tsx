@@ -429,10 +429,10 @@ function ChecklistCard({
 // ─── Changelog ───────────────────────────────────────────────────────────────
 
 function ChangelogCard({
-  entries, memberName,
+  entries, memberNames,
 }: {
   entries: BrandSpecChangelog[];
-  memberName: (id: string | null | undefined) => string;
+  memberNames: Record<string, string>;
 }) {
   if (entries.length === 0) {
     return (
@@ -449,7 +449,7 @@ function ChangelogCard({
             <div className="flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
               <time>{fmt(e.changed_at)}</time>
               <span>·</span>
-              <span className="font-medium text-slate-700">{memberName(e.changed_by)}</span>
+              <span className="font-medium text-slate-700">{e.changed_by ? (memberNames[e.changed_by] ?? "—") : "—"}</span>
               <span>·</span>
               <span className="font-medium text-slate-800">{e.field_label}</span>
             </div>
@@ -487,12 +487,12 @@ export function OnboardingTab({
   spec,
   changelog,
   team,
-  memberName,
+  memberNames,
 }: {
   spec: BrandSpec;
   changelog: BrandSpecChangelog[];
   team: TeamMember[];
-  memberName: (id: string | null | undefined) => string;
+  memberNames: Record<string, string>;
 }) {
   return (
     <div className="space-y-4">
@@ -518,7 +518,7 @@ export function OnboardingTab({
         companyId={spec.company_id}
         listType="tech"
       />
-      <ChangelogCard entries={changelog} memberName={memberName} />
+      <ChangelogCard entries={changelog} memberNames={memberNames} />
     </div>
   );
 }
