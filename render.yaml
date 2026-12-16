@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: insixti-sales-crm
+    runtime: node
+    region: singapore
+    plan: starter
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    envVars:
+      - key: NEXT_PUBLIC_SUPABASE_URL
+        value: https://chfggmmarvqfhopkpjrm.supabase.co
+      - key: NEXT_PUBLIC_SUPABASE_ANON_KEY
+        value: sb_publishable_L0kW89Itz-f0IFnDhj2xRg_SI4e6MdA
+      - key: NEXT_PUBLIC_GOOGLE_WORKSPACE_DOMAIN
+        value: insixti.com
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: NODE_ENV
+        value: production
