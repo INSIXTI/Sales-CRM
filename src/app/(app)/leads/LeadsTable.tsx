@@ -28,6 +28,7 @@ const LEAD_TIER_OPTIONS = [
   { value: "", label: "—" },
   { value: "Mega", label: "Mega" },
   { value: "Mid", label: "Mid" },
+  { value: "Micro", label: "Micro" },
   { value: "Small", label: "Small" },
 ];
 

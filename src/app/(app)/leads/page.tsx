@@ -22,6 +22,7 @@ const SOURCE_LIST_OPTIONS = [
 const TIER_OPTIONS = [
   { value: "Mega", label: "Mega" },
   { value: "Mid", label: "Mid" },
+  { value: "Micro", label: "Micro" },
   { value: "Small", label: "Small" },
 ];
 
