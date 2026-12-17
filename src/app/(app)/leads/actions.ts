@@ -33,6 +33,7 @@ export async function updateDealStage(dealId: string, stage: string) {
 }
 
 export async function updateDealOwner(dealId: string, owner_id: string) {
+  if (!owner_id) return;
   await requireAdmin();
   const supabase = await createClient();
   await supabase.from("deals").update({ owner_id }).eq("id", dealId);

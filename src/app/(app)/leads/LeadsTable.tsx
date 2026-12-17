@@ -194,10 +194,7 @@ function SourceListsEditor({ id, value }: { id: string; value: string[] }) {
 }
 
 export function LeadsTable({ rows, owners }: { rows: LeadRow[]; owners: Owner[] }) {
-  const ownerOptions = [
-    { value: "", label: "— unassigned —" },
-    ...owners.map((o) => ({ value: o.id, label: o.full_name })),
-  ];
+  const ownerOptions = owners.map((o) => ({ value: o.id, label: o.full_name }));
 
   const [optimisticRows, setOptimistic] = useOptimistic(rows, (prev, update: Partial<LeadRow> & { id: string }) =>
     prev.map((r) => (r.id === update.id ? { ...r, ...update } : r))
