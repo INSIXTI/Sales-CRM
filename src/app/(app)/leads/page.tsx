@@ -60,7 +60,6 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   if (sp.tier) query = query.eq("lead_tier", sp.tier);
   if (sp.stage) query = query.eq("deals.stage", sp.stage);
   if (sp.owner) {
-    const me = lookups.activeTeam.find((m) => m.user_id != null);
     query = query.eq("deals.owner_id", sp.owner);
   }
 
