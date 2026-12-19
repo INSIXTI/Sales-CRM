@@ -1,0 +1,22 @@
+# Render Blueprint: New → Blueprint in Render, pick this repo, and it sets up the web service.
+services:
+  - type: web
+    name: insixti-sales-crm
+    runtime: node
+    region: singapore          # closest Render region to the Supabase database in Mumbai
+    plan: starter              # "free" also works, but it sleeps after 15 idle minutes (slow first load)
+    buildCommand: npm ci && npm run build
+    startCommand: npm start    # next start listens on Render's PORT
+    healthCheckPath: /login
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NEXT_PUBLIC_SUPABASE_URL
+        value: https://chfggmmarvqfhopkpjrm.supabase.co
+      # Publishable key: meant to be public, it only works together with row level security.
+      - key: NEXT_PUBLIC_SUPABASE_ANON_KEY
+        value: sb_publishable_L0kW89Itz-f0IFnDhj2xRg_SI4e6MdA
+      # Server-only. Render asks for it when the Blueprint is created; never commit it.
+      - key: SUPABASE_SECRET_KEY
+        sync: false

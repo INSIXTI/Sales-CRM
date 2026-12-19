@@ -71,7 +71,7 @@ npm run test:e2e                                # browser walk-through (needs Pl
 
    Each person then opens the app, chooses **Set up my account**, and enters their email, the code (shown as ABCD-2345) and a password.
 
-4. **Hosting.** Deploy on Vercel or Cloudflare with these environment variables:
+4. **Hosting.** The app runs on Render: in Render choose **New → Blueprint** and pick this repo; `render.yaml` sets up the web service and asks for the secret key. It needs these environment variables:
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`: the project's publishable (anon) key
    - `SUPABASE_SECRET_KEY`: the project's secret (service role) key. It is server-only, so never add a `NEXT_PUBLIC_` prefix.
