@@ -32,8 +32,6 @@ const LEAD_TIER_OPTIONS = [
   { value: "Small", label: "Small" },
 ];
 
-// "lost" is excluded — it requires a lost_reason_id which needs the full deal
-// form on the company page. Set lost deals there instead.
 const STAGES: { value: DealStage; label: string }[] = [
   { value: "research", label: "Research" },
   { value: "to_contact", label: "To contact" },
@@ -45,6 +43,8 @@ const STAGES: { value: DealStage; label: string }[] = [
   { value: "contract_sent", label: "Contract sent" },
   { value: "nurture", label: "Nurture" },
   { value: "won", label: "Won" },
+  { value: "lost", label: "Lost" },
+  { value: "not_suitable", label: "Not suitable" },
 ];
 
 export interface LeadRow {
@@ -245,19 +245,12 @@ export function LeadsTable({ rows, owners }: { rows: LeadRow[]; owners: Owner[] 
               </td>
               <td className="px-3 py-1.5">
                 {r.deal ? (
-                  r.deal.stage === "lost" ? (
-                    // Lost requires a lost_reason — edit via company page
-                    <Link href={`/companies/${r.id}`} className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium ${STAGE_TONE["lost"]}`}>
-                      {STAGE_LABEL["lost"]}
-                    </Link>
-                  ) : (
-                    <EditableSelect
-                      value={r.deal.stage}
-                      options={STAGES}
-                      onChange={(v) => updateDealStage(r.deal!.id, v)}
-                      className={`rounded px-1 ${STAGE_TONE[r.deal.stage]}`}
-                    />
-                  )
+                  <EditableSelect
+                    value={r.deal.stage}
+                    options={STAGES}
+                    onChange={(v) => updateDealStage(r.deal!.id, v)}
+                    className={`rounded px-1 ${STAGE_TONE[r.deal.stage]}`}
+                  />
                 ) : <span className="text-slate-300">—</span>}
               </td>
               <td className="whitespace-nowrap px-3 py-1.5">

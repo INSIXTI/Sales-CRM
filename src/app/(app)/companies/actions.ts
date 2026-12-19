@@ -159,19 +159,20 @@ function dealFields(fd: FormData) {
   return normaliseDeal(readDeal(fd));
 }
 
-function validateDeal(d: ReturnType<typeof dealFields>): string | null {
-  if (!d.owner_id) return "Every deal needs one owner.";
-  if (needsNextStep(d.stage) && (!d.next_step || !d.next_follow_up)) return "Add a next step and a follow-up date.";
-  if (d.stage === "lost" && !d.lost_reason_id) return "Pick a lost reason.";
-  if (d.stage === "nurture" && !d.revisit_date) return "Set a revisit date for Nurture.";
+function validateDeal(_d: ReturnType<typeof dealFields>): string | null {
+  // All deal fields are optional — users fill in what they know
   return null;
 }
 
 export async function updateDeal(dealId: string, companyId: string, _prev: ActionState, fd: FormData): Promise<ActionState> {
-  await requireMember();
+  const member = await requireMember();
   const deal = dealFields(fd);
-  const invalid = validateDeal(deal);
-  if (invalid) return { error: invalid };
+  // If owner not selected, keep the existing owner
+  if (!deal.owner_id) {
+    const supabase = await createClient();
+    const { data } = await supabase.from("deals").select("owner_id").eq("id", dealId).single();
+    deal.owner_id = data?.owner_id ?? member.id;
+  }
   const supabase = await createClient();
   const { error } = await supabase.from("deals").update(deal).eq("id", dealId);
   if (error) return { error: friendlyError(error) };
@@ -182,9 +183,8 @@ export async function updateDeal(dealId: string, companyId: string, _prev: Actio
 
 export async function startNewDeal(companyId: string, _prev: ActionState, fd: FormData): Promise<ActionState> {
   const member = await requireMember();
-  const deal = { ...dealFields(fd), owner_id: str(fd, "owner_id") ?? member.id };
-  const invalid = validateDeal(deal);
-  if (invalid) return { error: invalid };
+  // Default owner to the current user if not explicitly chosen
+  const deal = { ...dealFields(fd), owner_id: str(fd, "owner_id") || member.id };
   const supabase = await createClient();
   const { error } = await supabase.from("deals").insert({ ...deal, company_id: companyId, created_by: member.id });
   if (error) return { error: friendlyError(error) };

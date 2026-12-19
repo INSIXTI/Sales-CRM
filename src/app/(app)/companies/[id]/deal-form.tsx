@@ -34,19 +34,19 @@ export function DealForm({
   return (
     <form onSubmit={formAction} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Stage" required>
+        <Field label="Stage">
           <Select name="stage" value={stage} onChange={(e) => setStage(e.target.value as DealStage)} options={STAGES} />
         </Field>
-        <Field label="Owner" required>
-          <Select name="owner_id" required defaultValue={deal?.owner_id ?? ""} placeholder="Pick a rep" options={team} />
+        <Field label="Owner">
+          <Select name="owner_id" defaultValue={deal?.owner_id ?? ""} placeholder="Pick a rep" options={team} />
         </Field>
 
         {stage === "lost" && (
           <>
-            <Field label="Lost reason" required>
-              <Select name="lost_reason_id" required defaultValue={deal?.lost_reason_id ?? ""} placeholder="Pick a reason" options={lostReasons} />
+            <Field label="Lost reason">
+              <Select name="lost_reason_id" defaultValue={deal?.lost_reason_id ?? ""} placeholder="Pick a reason" options={lostReasons} />
             </Field>
-            <Field label="Revisit date" hint="Optional, for “not now” brands">
+            <Field label="Revisit date" hint={'Optional, for "not now" brands'}>
               <Input type="date" name="revisit_date" defaultValue={deal?.revisit_date ?? ""} />
             </Field>
             <Field label="Lost note" className="sm:col-span-2">
@@ -55,18 +55,18 @@ export function DealForm({
           </>
         )}
         {stage === "nurture" && (
-          <Field label="Revisit date" required hint="It shows up in follow-ups on this date">
-            <Input type="date" name="revisit_date" required min={today} defaultValue={deal?.revisit_date ?? ""} />
+          <Field label="Revisit date" hint="It shows up in follow-ups on this date">
+            <Input type="date" name="revisit_date" min={today} defaultValue={deal?.revisit_date ?? ""} />
           </Field>
         )}
 
         {needsNextStep(stage) && (
           <>
-            <Field label="Next step" required>
-              <Input name="next_step" required defaultValue={deal?.next_step ?? ""} placeholder="e.g. Send pitch deck on WhatsApp" />
+            <Field label="Next step">
+              <Input name="next_step" defaultValue={deal?.next_step ?? ""} placeholder="e.g. Send pitch deck on WhatsApp" />
             </Field>
-            <Field label="Next follow-up" required>
-              <Input type="date" name="next_follow_up" required defaultValue={deal?.next_follow_up ?? today} />
+            <Field label="Next follow-up">
+              <Input type="date" name="next_follow_up" defaultValue={deal?.next_follow_up ?? today} />
             </Field>
           </>
         )}
