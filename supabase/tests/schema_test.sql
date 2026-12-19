@@ -70,12 +70,11 @@ insert into deals (company_id, owner_id, stage, next_step, next_follow_up, quote
 select pg_temp.assert((select deal_value from deals) = 280000, 'deal value = price x orders');
 select pg_temp.expect_error($$insert into deals (company_id, owner_id, stage, next_step, next_follow_up) select c.id, t.id, 'research', 'x', current_date from companies c, team_members t where c.name='Snitch' and t.role='admin'$$, 'deals_one_open_per_company');
 select pg_temp.expect_error($$update deals set stage = 'lost'$$, 'deals_lost_needs_reason');
-select pg_temp.expect_error($$update deals set stage = 'nurture'$$, 'deals_nurture_needs_revisit');
 select pg_temp.expect_error($$insert into deals (company_id, stage, next_step, next_follow_up) select id, 'research', 'x', current_date from companies limit 1$$, 'owner_id');
 
 -- ---- attempt counting via activities
 insert into activities (company_id, deal_id, type, outcome) select company_id, id, 'call', 'no_answer' from deals;
-select pg_temp.assert((select stage = 'attempting' and attempt_count = 1 from deals), 'first no-answer -> attempting, 1');
+select pg_temp.assert((select stage = 'dnp' and attempt_count = 1 from deals), 'first no-answer -> DNP, 1');
 insert into activities (company_id, deal_id, type, outcome) select company_id, id, 'whatsapp', 'no_reply' from deals;
 insert into activities (company_id, deal_id, type, outcome) select company_id, id, 'call', 'busy' from deals;
 select pg_temp.assert((select attempt_count = 3 and no_answer_flag = 'switch_channel' from deals), '3 attempts -> switch channel flag');
@@ -84,29 +83,38 @@ insert into activities (company_id, deal_id, type, outcome) select company_id, i
 select pg_temp.assert((select count(*) = 1 from tasks where kind = 'no_answer'), 'task not duplicated');
 -- imported history never changes deals
 insert into activities (company_id, deal_id, type, outcome, source) select company_id, id, 'call', 'connected', 'import' from deals;
-select pg_temp.assert((select stage = 'attempting' from deals), 'import activity ignored');
+select pg_temp.assert((select stage = 'dnp' from deals), 'import activity ignored');
 insert into activities (company_id, deal_id, type, outcome) select company_id, id, 'call', 'connected' from deals;
 select pg_temp.assert((select stage = 'connected' and attempt_count = 0 and no_answer_flag is null from deals), 'connect resets');
+
+-- ---- wrong number / switched off set their own stages
+insert into companies (name) values ('Libas');
+insert into deals (company_id, owner_id, stage, next_step, next_follow_up)
+  select c.id, t.id, 'to_contact', 'Call', current_date from companies c, team_members t where c.name = 'Libas' and t.role = 'admin';
+insert into activities (company_id, deal_id, type, outcome) select d.company_id, d.id, 'call', 'wrong_number' from deals d join companies c on c.id = d.company_id where c.name = 'Libas';
+select pg_temp.assert((select stage = 'wrong_number' from deals d join companies c on c.id = d.company_id where c.name = 'Libas'), 'wrong number -> Wrong number stage');
+insert into activities (company_id, deal_id, type, outcome) select d.company_id, d.id, 'call', 'switched_off' from deals d join companies c on c.id = d.company_id where c.name = 'Libas';
+insert into activities (company_id, deal_id, type, outcome) select d.company_id, d.id, 'call', 'switched_off' from deals d join companies c on c.id = d.company_id where c.name = 'Libas';
+select pg_temp.assert((select stage = 'disconnected' and no_answer_flag = 'needs_new_poc' from deals d join companies c on c.id = d.company_id where c.name = 'Libas'), 'switched off -> Disconnected, 3rd -> new POC');
 
 -- ---- needs-new-POC when numbers are bad
 insert into companies (name) values ('Okhai');
 insert into contacts (company_id, full_name) select id, 'Krupa Shah' from companies where name = 'Okhai';
 insert into contact_phones (contact_id, phone_e164, status) select id, '+919723166333', 'incoming_off' from contacts where full_name = 'Krupa Shah';
 insert into deals (company_id, owner_id, stage, next_step, next_follow_up)
-  select c.id, t.id, 'attempting', 'Call', current_date from companies c, team_members t where c.name = 'Okhai' and t.role = 'rep' and t.active;
+  select c.id, t.id, 'to_contact', 'Call', current_date from companies c, team_members t where c.name = 'Okhai' and t.role = 'rep' and t.active;
 insert into activities (company_id, deal_id, type, outcome)
   select d.company_id, d.id, 'call', 'no_answer' from deals d join companies c on c.id = d.company_id, generate_series(1, 3) where c.name = 'Okhai';
 select pg_temp.assert((select no_answer_flag = 'needs_new_poc' from deals d join companies c on c.id = d.company_id where c.name = 'Okhai'), 'bad numbers -> new POC');
 
 -- ---- stage history, won -> onboarding, new deal allowed after close
-select pg_temp.assert((select count(*) from deal_stage_history h join deals d on d.id = h.deal_id join companies c on c.id = d.company_id where c.name = 'Snitch') = 3, 'history: to_contact, attempting, connected');
+select pg_temp.assert((select count(*) from deal_stage_history h join deals d on d.id = h.deal_id join companies c on c.id = d.company_id where c.name = 'Snitch') = 3, 'history: to_contact, dnp, connected');
 update deals set stage = 'won' where company_id = (select id from companies where name = 'Snitch');
 select pg_temp.assert((select closed_at is not null from deals where stage = 'won'), 'closed_at set');
 select pg_temp.assert((select commercials = '140.00' from onboardings), 'onboarding created with commercials');
 insert into deals (company_id, owner_id, stage, next_step, next_follow_up)
   select c.id, t.id, 'research', 'Upsell', current_date from companies c, team_members t where c.name = 'Snitch' and t.role = 'admin';
-update deals set stage = 'nurture', revisit_date = current_date + 30 where stage = 'research';
-update deals set stage = 'lost', lost_reason_id = (select id from options where code = 'ghosted') where stage = 'nurture';
+update deals set stage = 'lost', revisit_date = current_date + 30, lost_reason_id = (select id from options where code = 'not_interested') where stage = 'research';
 
 -- ---- row level security
 set role authenticated;
@@ -115,7 +123,7 @@ select pg_temp.assert((select count(*) from companies) = 0, 'outsider sees nothi
 select pg_temp.expect_error($$insert into companies (name) values ('Hack')$$, 'row-level security');
 
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
-select pg_temp.assert((select count(*) from companies) = 2, 'rep sees all companies');
+select pg_temp.assert((select count(*) from companies) = 3, 'rep sees all companies');
 insert into companies (name) values ('Rep Brand');
 update companies set notes = 'edited by rep' where name = 'Okhai';
 delete from companies where name = 'Rep Brand';

@@ -46,18 +46,13 @@ export function DealForm({
             <Field label="Lost reason" required>
               <Select name="lost_reason_id" required defaultValue={deal?.lost_reason_id ?? ""} placeholder="Pick a reason" options={lostReasons} />
             </Field>
-            <Field label="Revisit date" hint="Optional, for “not now” brands">
+            <Field label="Revisit date" hint="Optional, for “not now” brands. It shows up in follow-ups on this date">
               <Input type="date" name="revisit_date" defaultValue={deal?.revisit_date ?? ""} />
             </Field>
             <Field label="Lost note" className="sm:col-span-2">
               <Textarea name="lost_note" defaultValue={deal?.lost_note ?? ""} />
             </Field>
           </>
-        )}
-        {stage === "nurture" && (
-          <Field label="Revisit date" required hint="It shows up in follow-ups on this date">
-            <Input type="date" name="revisit_date" required min={today} defaultValue={deal?.revisit_date ?? ""} />
-          </Field>
         )}
 
         {needsNextStep(stage) && (

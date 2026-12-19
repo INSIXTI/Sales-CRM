@@ -145,25 +145,18 @@ function readDeal(fd: FormData) {
     expected_monthly_orders: int(fd, "expected_monthly_orders"),
     lost_reason_id: stage === "lost" ? str(fd, "lost_reason_id") : null,
     lost_note: stage === "lost" ? str(fd, "lost_note") : null,
-    revisit_date: stage === "nurture" || stage === "lost" ? str(fd, "revisit_date") : null,
+    revisit_date: stage === "lost" ? str(fd, "revisit_date") : null,
   };
 }
 
-function normaliseDeal(d: ReturnType<typeof readDeal>) {
-  // A nurture deal's next follow-up is its revisit date, so it shows up in follow-up lists that day.
-  if (d.stage === "nurture" && d.revisit_date) return { ...d, next_follow_up: d.revisit_date, next_step: d.next_step ?? "Revisit" };
-  return d;
-}
-
 function dealFields(fd: FormData) {
-  return normaliseDeal(readDeal(fd));
+  return readDeal(fd);
 }
 
 function validateDeal(d: ReturnType<typeof dealFields>): string | null {
   if (!d.owner_id) return "Every deal needs one owner.";
   if (needsNextStep(d.stage) && (!d.next_step || !d.next_follow_up)) return "Add a next step and a follow-up date.";
   if (d.stage === "lost" && !d.lost_reason_id) return "Pick a lost reason.";
-  if (d.stage === "nurture" && !d.revisit_date) return "Set a revisit date for Nurture.";
   return null;
 }
 
@@ -232,7 +225,7 @@ export async function addContact(companyId: string, _prev: ActionState, fd: Form
       return { error: friendlyError(e2) };
     }
   }
-  // A brand in Research moves to To contact once it has a POC.
+  // A brand in Research moves to New once it has a POC.
   await supabase
     .from("deals")
     .update({ stage: "to_contact", primary_contact_id: data.id })

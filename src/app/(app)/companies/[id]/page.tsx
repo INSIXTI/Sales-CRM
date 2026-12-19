@@ -12,6 +12,7 @@ import {
   OUTCOMES,
   STAGE_LABEL,
   STAGE_TONE,
+  TRYING_STAGES,
   formatDate,
   formatDateTime,
   formatFollowers,
@@ -66,7 +67,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
             {shownDeal && <Badge className={STAGE_TONE[shownDeal.stage]}>{STAGE_LABEL[shownDeal.stage]}</Badge>}
             {openDeal?.no_answer_flag && <Badge className="bg-amber-100 text-amber-800">{NO_ANSWER_FLAGS[openDeal.no_answer_flag]}</Badge>}
             {openDeal && <span>Owner: {lookups.memberName(openDeal.owner_id)}</span>}
-            {openDeal?.stage === "attempting" && <span>· {openDeal.attempt_count} unanswered attempt{openDeal.attempt_count === 1 ? "" : "s"}</span>}
+            {openDeal && TRYING_STAGES.includes(openDeal.stage) && openDeal.attempt_count > 0 && <span>· {openDeal.attempt_count} unanswered attempt{openDeal.attempt_count === 1 ? "" : "s"}</span>}
             {openDeal?.next_follow_up && (
               <span className={openDeal.next_follow_up < today ? "font-medium text-red-700" : ""}>
                 · Next: {openDeal.next_step} ({formatDate(openDeal.next_follow_up)})

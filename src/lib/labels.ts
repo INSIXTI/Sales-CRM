@@ -13,35 +13,36 @@ import type {
 } from "./types";
 
 export const STAGES: { value: DealStage; label: string; hint: string }[] = [
-  { value: "research", label: "Research", hint: "No POC found yet" },
-  { value: "to_contact", label: "To contact", hint: "POC found, not contacted" },
-  { value: "attempting", label: "Attempting", hint: "No conversation yet" },
-  { value: "connected", label: "Connected", hint: "Spoken to them, interest not clear yet" },
+  { value: "research", label: "Research", hint: "POC not found yet" },
+  { value: "to_contact", label: "New", hint: "POC found, not called yet" },
+  { value: "dnp", label: "DNP", hint: "Did not pick up" },
+  { value: "wrong_number", label: "Wrong number", hint: "" },
+  { value: "disconnected", label: "Disconnected", hint: "Switched off / not reachable" },
+  { value: "connected", label: "Connected", hint: "Spoken to them" },
   { value: "interested", label: "Interested", hint: "Pitch deck or details sent" },
-  { value: "meeting_scheduled", label: "Meeting scheduled", hint: "" },
-  { value: "meeting_done", label: "Meeting done / proposal sent", hint: "" },
-  { value: "contract_sent", label: "Contract sent", hint: "" },
-  { value: "won", label: "Won", hint: "" },
-  { value: "lost", label: "Lost", hint: "Needs a reason" },
-  { value: "nurture", label: "Nurture", hint: "Needs a revisit date" },
+  { value: "meeting_scheduled", label: "Meeting fixed", hint: "" },
+  { value: "won", label: "Closed", hint: "Deal won" },
+  { value: "lost", label: "Not interested", hint: "Needs a reason" },
 ];
 export const STAGE_LABEL = Object.fromEntries(STAGES.map((s) => [s.value, s.label])) as Record<DealStage, string>;
 export const CLOSED_STAGES: DealStage[] = ["won", "lost"];
+/** Stages set by call results, where unanswered attempts are counted. */
+export const TRYING_STAGES: DealStage[] = ["dnp", "wrong_number", "disconnected"];
 /** Stages that must always have a next step and a follow-up date. */
-export const needsNextStep = (stage: DealStage) => !["won", "lost", "nurture"].includes(stage);
+export const needsNextStep = (stage: DealStage) => !CLOSED_STAGES.includes(stage);
 
+// Colours follow the team's sheet.
 export const STAGE_TONE: Record<DealStage, string> = {
   research: "bg-pink-100 text-pink-800",
   to_contact: "bg-slate-100 text-slate-700",
-  attempting: "bg-amber-100 text-amber-800",
-  connected: "bg-sky-100 text-sky-800",
-  interested: "bg-emerald-100 text-emerald-800",
-  meeting_scheduled: "bg-teal-100 text-teal-800",
-  meeting_done: "bg-cyan-100 text-cyan-800",
-  contract_sent: "bg-indigo-100 text-indigo-800",
-  won: "bg-green-700 text-white",
-  lost: "bg-red-100 text-red-800",
-  nurture: "bg-violet-100 text-violet-800",
+  dnp: "bg-yellow-100 text-yellow-900",
+  wrong_number: "bg-purple-800 text-white",
+  disconnected: "bg-gray-300 text-gray-800",
+  connected: "bg-orange-100 text-orange-900",
+  interested: "bg-green-100 text-green-800",
+  meeting_scheduled: "bg-green-800 text-white",
+  won: "bg-blue-800 text-white",
+  lost: "bg-red-700 text-white",
 };
 
 export const OPTION_KINDS: { value: OptionKind; label: string; plural: string }[] = [
@@ -105,7 +106,7 @@ export const OUTCOMES: { value: ActivityOutcome; label: string; for: ActivityTyp
   { value: "connected", label: "Connected", for: ["call", "whatsapp"] },
   { value: "no_answer", label: "No answer", for: ["call"] },
   { value: "busy", label: "Busy", for: ["call"] },
-  { value: "switched_off", label: "Switched off", for: ["call"] },
+  { value: "switched_off", label: "Switched off / not reachable", for: ["call"] },
   { value: "wrong_number", label: "Wrong number", for: ["call", "whatsapp"] },
   { value: "sent", label: "Sent", for: ["whatsapp", "email", "instagram_dm", "linkedin"] },
   { value: "replied", label: "Replied", for: ["whatsapp", "email", "instagram_dm", "linkedin"] },

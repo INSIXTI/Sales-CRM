@@ -6,15 +6,14 @@ export type OptionKind = "city" | "parent_company" | "category" | "lead_source" 
 export type DealStage =
   | "research"
   | "to_contact"
-  | "attempting"
+  | "dnp"
+  | "wrong_number"
+  | "disconnected"
   | "connected"
   | "interested"
   | "meeting_scheduled"
-  | "meeting_done"
-  | "contract_sent"
   | "won"
-  | "lost"
-  | "nurture";
+  | "lost";
 export type InventoryModel = "stocked" | "made_to_order";
 export type DeliverySetup = "none" | "third_party" | "own_quick_delivery";
 export type FitFlag = "good" | "too_small" | "not_suitable";

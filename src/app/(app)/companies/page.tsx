@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Badge, ButtonLink, EmptyState, PageHeader } from "@/components/ui";
 import { requireMember } from "@/lib/auth";
 import { getLookups, toSelect } from "@/lib/data";
-import { FIT_FLAGS, NO_ANSWER_FLAGS, STAGES, STAGE_LABEL, STAGE_TONE, formatDate, formatFollowers, label, todayIST } from "@/lib/labels";
+import { FIT_FLAGS, NO_ANSWER_FLAGS, STAGES, STAGE_LABEL, STAGE_TONE, TRYING_STAGES, formatDate, formatFollowers, label, todayIST } from "@/lib/labels";
 import { createClient } from "@/lib/supabase/server";
 import type { DealStage, FitFlag, NoAnswerFlag } from "@/lib/types";
 
@@ -120,8 +120,8 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Pr
                       {lookups.optionLabel(r.city_id)} · {formatFollowers(r.follower_count)} followers
                       {d && <> · {lookups.memberName(d.owner_id)}</>}
                     </div>
-                    {d?.stage === "nurture" && <div className="mt-1 text-xs text-violet-700">Revisit {formatDate(d.revisit_date)}</div>}
-                    {d?.next_follow_up && d.stage !== "won" && d.stage !== "lost" && d.stage !== "nurture" && (
+                    {d?.stage === "lost" && d.revisit_date && <div className="mt-1 text-xs text-violet-700">Revisit {formatDate(d.revisit_date)}</div>}
+                    {d?.next_follow_up && d.stage !== "won" && d.stage !== "lost" && (
                       <div className={`mt-1 text-xs ${d.next_follow_up < today ? "font-medium text-red-700" : "text-slate-600"}`}>
                         {d.next_step} · {formatDate(d.next_follow_up)}
                       </div>
@@ -148,7 +148,7 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Pr
               <tbody className="divide-y divide-slate-100">
                 {rows.map((r) => {
                   const d = currentDeal(r);
-                  const open = d && d.stage !== "won" && d.stage !== "lost" && d.stage !== "nurture";
+                  const open = d && d.stage !== "won" && d.stage !== "lost";
                   return (
                     <tr key={r.id} className="hover:bg-slate-50">
                       <td className="px-4 py-2.5">
@@ -163,7 +163,7 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Pr
                         {d ? (
                           <div className="flex flex-wrap items-center gap-1">
                             <Badge className={STAGE_TONE[d.stage]}>{STAGE_LABEL[d.stage]}</Badge>
-                            {d.stage === "attempting" && d.attempt_count > 0 && (
+                            {TRYING_STAGES.includes(d.stage) && d.attempt_count > 0 && (
                               <span className="text-xs text-slate-500">×{d.attempt_count}</span>
                             )}
                             {d.no_answer_flag && <Badge className="bg-amber-50 text-amber-800">{NO_ANSWER_FLAGS[d.no_answer_flag]}</Badge>}
@@ -182,7 +182,7 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Pr
                               {formatDate(d.next_follow_up)}
                             </div>
                           </>
-                        ) : d?.stage === "nurture" ? (
+                        ) : d?.stage === "lost" && d.revisit_date ? (
                           <span className="text-violet-700">Revisit {formatDate(d.revisit_date)}</span>
                         ) : (
                           <span className="text-slate-400">—</span>

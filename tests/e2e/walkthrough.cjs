@@ -85,7 +85,7 @@ const assert = (ok, msg) => { if (!ok) throw new Error("FAILED: " + msg); consol
   await p.waitForSelector("h1:has-text(\"Nobero\")");
   const noberoUrl = p.url();
   const body = await p.textContent("body");
-  assert(body.includes("Nobero") && body.includes("To contact"), "brand created in To contact");
+  assert(body.includes("Nobero") && body.includes("New"), "brand created as New");
   assert(body.includes("Sreedhar Pogaku") && body.includes("99639 02680") && body.includes("75004 58838"), "contact + two phones saved");
   assert(body.includes("250K"), "followers parsed from 250K");
   await p.screenshot({ path: SHOTS + "/03-detail.png", fullPage: true });
@@ -105,7 +105,7 @@ const assert = (ok, msg) => { if (!ok) throw new Error("FAILED: " + msg); consol
   await p.waitForSelector("text=Brand name: ", { timeout: 5000 });
   assert(await p.isDisabled('button:has-text("Add brand")'), "exact name match blocks saving");
 
-  // Log three unanswered calls -> attempting x3 + flag
+  // Log three unanswered calls -> DNP x3 + flag
   await p.goto(noberoUrl);
   for (const outcome of ["No answer", "Busy", "No answer"]) {
     await p.click('label:has-text("Call") >> nth=0');
@@ -116,7 +116,7 @@ const assert = (ok, msg) => { if (!ok) throw new Error("FAILED: " + msg); consol
   }
   await p.reload();
   const b2 = await p.textContent("body");
-  assert(b2.includes("Attempting") && b2.includes("3 unanswered attempts"), "3 no-answers -> Attempting x3");
+  assert(b2.includes("DNP") && b2.includes("3 unanswered attempts"), "3 no-answers -> DNP x3");
   assert(b2.includes("Try DM / email"), "switch-channel flag shown");
   const { data: tasks } = await admin.from("tasks").select("title");
   assert(tasks.length === 1, "follow-up task created: " + tasks[0]?.title);
@@ -133,16 +133,16 @@ const assert = (ok, msg) => { if (!ok) throw new Error("FAILED: " + msg); consol
   assert((await p.textContent("body")).includes("The last deal was"), "lost deal closed; new deal offered");
   await p.screenshot({ path: SHOTS + "/05-lost.png", fullPage: true });
 
-  // Start a new deal in nurture
-  await p.selectOption('select[name="stage"]', "nurture");
+  // Start a new deal at Meeting fixed
+  await p.selectOption('select[name="stage"]', "meeting_scheduled");
   await p.selectOption('select[name="owner_id"]', { label: "Gautam (test)" });
-  await p.fill('input[name="revisit_date"]', "2027-02-01");
+  await p.fill('input[name="next_step"]', "Meeting with founder");
   await p.click('button:has-text("Start new deal")');
   await p.waitForSelector("text=Owner: Gautam (test)");
-  assert(true, "new nurture deal started for Gautam");
+  assert((await p.textContent("body")).includes("Meeting fixed"), "new Meeting fixed deal started for Gautam");
 
   // List filters
-  await p.goto(APP + "/companies?stage=nurture");
+  await p.goto(APP + "/companies?stage=meeting_scheduled");
   assert((await p.textContent("tbody")).includes("Nobero"), "stage filter finds Nobero");
   await p.goto(APP + "/companies?stage=won");
   assert((await p.textContent("body")).includes("No brands match"), "won filter empty");

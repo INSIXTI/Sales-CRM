@@ -8,7 +8,6 @@ const FRIENDLY: Record<string, string> = {
   contacts_email_key: "This email is already saved on another contact.",
   deals_one_open_per_company: "This brand already has an open deal. Close it (Won or Lost) before starting a new one.",
   deals_lost_needs_reason: "Pick a lost reason before moving the deal to Lost.",
-  deals_nurture_needs_revisit: "Set a revisit date before moving the deal to Nurture.",
   deals_open_needs_next_step: "Add a next step and a follow-up date.",
   options_kind_label_key: "That value is already in the list.",
   team_members_email_key: "That email is already on the team.",
