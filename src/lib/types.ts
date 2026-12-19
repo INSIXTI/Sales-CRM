@@ -15,7 +15,8 @@ export type DealStage =
   | "won"
   | "lost"
   | "nurture"
-  | "not_suitable";
+  | "not_suitable"
+  | "not_interested";
 export type InventoryModel = "stocked" | "made_to_order";
 export type DeliverySetup = "none" | "third_party" | "own_quick_delivery";
 export type FitFlag = "good" | "too_small" | "not_suitable";

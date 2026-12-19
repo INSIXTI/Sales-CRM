@@ -24,12 +24,13 @@ export const STAGES: { value: DealStage; label: string; hint: string }[] = [
   { value: "won", label: "Won", hint: "" },
   { value: "lost", label: "Lost", hint: "" },
   { value: "not_suitable", label: "Not suitable", hint: "Brand doesn't fit our model" },
+  { value: "not_interested", label: "Not interested", hint: "Brand said no" },
   { value: "nurture", label: "Nurture", hint: "" },
 ];
 export const STAGE_LABEL = Object.fromEntries(STAGES.map((s) => [s.value, s.label])) as Record<DealStage, string>;
-export const CLOSED_STAGES: DealStage[] = ["won", "lost", "not_suitable"];
+export const CLOSED_STAGES: DealStage[] = ["won", "lost", "not_suitable", "not_interested"];
 /** Stages that must always have a next step and a follow-up date. */
-export const needsNextStep = (stage: DealStage) => !["won", "lost", "not_suitable", "nurture"].includes(stage);
+export const needsNextStep = (stage: DealStage) => !["won", "lost", "not_suitable", "not_interested", "nurture"].includes(stage);
 
 export const STAGE_TONE: Record<DealStage, string> = {
   research: "bg-pink-100 text-pink-800",
@@ -43,6 +44,7 @@ export const STAGE_TONE: Record<DealStage, string> = {
   won: "bg-green-700 text-white",
   lost: "bg-red-100 text-red-800",
   not_suitable: "bg-slate-200 text-slate-600",
+  not_interested: "bg-orange-100 text-orange-700",
   nurture: "bg-violet-100 text-violet-800",
 };
 

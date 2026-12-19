@@ -45,6 +45,7 @@ const STAGES: { value: DealStage; label: string }[] = [
   { value: "won", label: "Won" },
   { value: "lost", label: "Lost" },
   { value: "not_suitable", label: "Not suitable" },
+  { value: "not_interested", label: "Not interested" },
 ];
 
 export interface LeadRow {
