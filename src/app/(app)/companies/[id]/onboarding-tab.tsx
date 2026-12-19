@@ -128,7 +128,7 @@ function MetaCard({ spec }: { spec: BrandSpec }) {
             <Textarea name="notes" defaultValue={spec.notes ?? ""} rows={3} />
           </Field>
           <Button type="submit" disabled={pending}>Save</Button>
-          {state && "error" in (state as object) && (
+          {state != null && "error" in state && (
             <p className="text-sm text-red-600">{(state as { error: string }).error}</p>
           )}
         </form>
@@ -240,14 +240,14 @@ function PartBCard({ spec }: { spec: BrandSpec }) {
               <Field label="Agreed">
                 <Select
                   name={`vertical_${key}`}
-                  defaultValue={String((spec as Record<string, unknown>)[`vertical_${key}`] ?? false)}
+                  defaultValue={String((spec as unknown as Record<string, unknown>)[`vertical_${key}`] ?? false)}
                   options={YES_NO}
                 />
               </Field>
               <Field label="Tech point of contact">
                 <Input
                   name={`vertical_${key}_tech`}
-                  defaultValue={(spec as Record<string, string | null>)[`vertical_${key}_tech`] ?? ""}
+                  defaultValue={(spec as unknown as Record<string, string | null>)[`vertical_${key}_tech`] ?? ""}
                   placeholder="Name or role"
                 />
               </Field>
